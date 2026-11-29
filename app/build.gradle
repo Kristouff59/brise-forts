@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.briseforts.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.briseforts.app'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        // Clé incluse dans le projet pour que chaque nouvelle version
+        // s'installe par-dessus la précédente. Ce n'est pas une clé secrète :
+        // ne l'utilise pas pour publier sur le Play Store.
+        maison {
+            storeFile file('briseforts.keystore')
+            storePassword 'briseforts'
+            keyAlias 'briseforts'
+            keyPassword 'briseforts'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.maison
+        }
+        debug {
+            signingConfig signingConfigs.maison
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

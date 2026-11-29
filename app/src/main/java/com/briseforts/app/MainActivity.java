@@ -1,0 +1,419 @@
+package com.briseforts.app;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothGatt;
+import android.bluetooth.BluetoothGattCallback;
+import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattDescriptor;
+import android.bluetooth.BluetoothGattService;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
+import android.bluetooth.le.BluetoothLeScanner;
+import android.bluetooth.le.ScanCallback;
+import android.bluetooth.le.ScanRecord;
+import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanSettings;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.location.LocationManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ParcelUuid;
+import android.util.Base64;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Brise-Forts : la page du jeu tourne dans une WebView.
+ * Le Bluetooth de la Granboard est géré ici en natif (la WebView Android
+ * n'a pas le Bluetooth web) et relayé à la page via l'objet JS « AndroidBLE ».
+ */
+public class MainActivity extends Activity {
+
+    private static final UUID SERVICE = UUID.fromString("442f1570-8a00-9a28-cbe1-e1d4212d53eb");
+    private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
+    private static final int REQ_PERMS = 42;
+    private static final long SCAN_TIMEOUT_MS = 12000;
+
+    private WebView web;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+
+    private BluetoothAdapter adapter;
+    private BluetoothLeScanner scanner;
+    private BluetoothGatt gatt;
+    private BluetoothDevice device;
+    private BluetoothGattCharacteristic writeChar;
+    private boolean scanning = false, connected = false, wantConnection = false, pendingConnect = false;
+    private final ArrayDeque<byte[]> writeQueue = new ArrayDeque<>();
+    private boolean writeBusy = false;
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        if (Build.VERSION.SDK_INT >= 28) {
+            getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+
+        web = new WebView(this);
+        web.setBackgroundColor(0xFF0E1014);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(true);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setSupportZoom(false);
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient());
+        web.addJavascriptInterface(new Bridge(), "AndroidBLE");
+        web.loadUrl("file:///android_asset/index.html");
+        setContentView(web);
+        hideSystemBars();
+
+        BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+        adapter = bm != null ? bm.getAdapter() : null;
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void hideSystemBars() {
+        web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
+
+    @Override
+    protected void onResume() { super.onResume(); web.onResume(); }
+
+    @Override
+    protected void onPause() { web.onPause(); super.onPause(); }
+
+    @Override
+    protected void onDestroy() {
+        wantConnection = false;
+        stopScan();
+        closeGatt();
+        web.destroy();
+        super.onDestroy();
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.__back ? window.__back() : 'exit'", value -> {
+            if (value != null && value.contains("exit")) finish();
+        });
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Pont JavaScript                                                     */
+    /* ------------------------------------------------------------------ */
+
+    private class Bridge {
+        @JavascriptInterface
+        public void connect() { ui.post(MainActivity.this::startConnect); }
+
+        @JavascriptInterface
+        public void disconnect() { ui.post(() -> { wantConnection = false; stopScan(); closeGatt(); status("disconnected", ""); }); }
+
+        @JavascriptInterface
+        public boolean isConnected() { return connected; }
+
+        @JavascriptInterface
+        public void write(String base64) {
+            try {
+                byte[] data = Base64.decode(base64, Base64.DEFAULT);
+                ui.post(() -> enqueueWrite(data));
+            } catch (IllegalArgumentException ignored) { }
+        }
+    }
+
+    private void js(final String code) {
+        ui.post(() -> web.evaluateJavascript(code, null));
+    }
+
+    private void status(String st, String msg) {
+        String safe = msg == null ? "" : msg.replace("\\", "\\\\").replace("'", "\\'");
+        js("window.__nativeBle && window.__nativeBle.onStatus('" + st + "','" + safe + "')");
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Permissions                                                         */
+    /* ------------------------------------------------------------------ */
+
+    private String[] neededPermissions() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            return new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT};
+        }
+        return new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
+    }
+
+    private boolean hasPermissions() {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        for (String p : neededPermissions()) {
+            if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false;
+        }
+        return true;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != REQ_PERMS) return;
+        if (hasPermissions()) {
+            if (pendingConnect) { pendingConnect = false; startConnect(); }
+        } else {
+            pendingConnect = false;
+            status("error", "Autorisation Bluetooth refusée. Active-la dans les réglages de l'appli.");
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Recherche et connexion                                              */
+    /* ------------------------------------------------------------------ */
+
+    @SuppressLint("MissingPermission")
+    private void startConnect() {
+        if (adapter == null) { status("error", "Ce téléphone n'a pas de Bluetooth."); return; }
+        if (!hasPermissions()) {
+            pendingConnect = true;
+            if (Build.VERSION.SDK_INT >= 23) requestPermissions(neededPermissions(), REQ_PERMS);
+            return;
+        }
+        if (!adapter.isEnabled()) {
+            status("error", "Active le Bluetooth puis réessaie.");
+            try { startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)); } catch (Exception ignored) { }
+            return;
+        }
+        if (Build.VERSION.SDK_INT < 31 && !locationEnabled()) {
+            status("error", "Active la localisation : Android en a besoin pour trouver la Granboard.");
+            return;
+        }
+        if (connected || scanning) return;
+        wantConnection = true;
+        if (device != null) { connectGatt(device); return; }
+        scanner = adapter.getBluetoothLeScanner();
+        if (scanner == null) { status("error", "Bluetooth indisponible."); return; }
+        ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
+        scanning = true;
+        status("scanning", "");
+        scanner.startScan(null, settings, scanCallback);
+        ui.postDelayed(() -> {
+            if (scanning) {
+                stopScan();
+                status("error", "Granboard introuvable. Allume la cible et réessaie.");
+            }
+        }, SCAN_TIMEOUT_MS);
+    }
+
+    private boolean locationEnabled() {
+        LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) return true;
+        if (Build.VERSION.SDK_INT >= 28) return lm.isLocationEnabled();
+        return lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+    }
+
+    private final ScanCallback scanCallback = new ScanCallback() {
+        @SuppressLint("MissingPermission")
+        @Override
+        public void onScanResult(int callbackType, ScanResult result) {
+            if (!scanning) return;
+            BluetoothDevice d = result.getDevice();
+            String name = null;
+            try { name = d.getName(); } catch (SecurityException ignored) { }
+            ScanRecord rec = result.getScanRecord();
+            if (name == null && rec != null) name = rec.getDeviceName();
+            boolean match = name != null && name.toUpperCase().startsWith("GRAN");
+            if (!match && rec != null && rec.getServiceUuids() != null) {
+                for (ParcelUuid u : rec.getServiceUuids()) if (SERVICE.equals(u.getUuid())) { match = true; break; }
+            }
+            if (match) {
+                stopScan();
+                device = d;
+                connectGatt(d);
+            }
+        }
+
+        @Override
+        public void onScanFailed(int errorCode) {
+            scanning = false;
+            status("error", "Recherche Bluetooth impossible (code " + errorCode + ").");
+        }
+    };
+
+    @SuppressLint("MissingPermission")
+    private void stopScan() {
+        if (!scanning) return;
+        scanning = false;
+        try { if (scanner != null) scanner.stopScan(scanCallback); } catch (Exception ignored) { }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void connectGatt(BluetoothDevice d) {
+        closeGatt();
+        status("connecting", "");
+        if (Build.VERSION.SDK_INT >= 23) gatt = d.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
+        else gatt = d.connectGatt(this, false, gattCallback);
+    }
+
+    @SuppressLint("MissingPermission")
+    private void closeGatt() {
+        connected = false;
+        writeChar = null;
+        writeQueue.clear();
+        writeBusy = false;
+        if (gatt != null) {
+            try { gatt.disconnect(); gatt.close(); } catch (Exception ignored) { }
+            gatt = null;
+        }
+    }
+
+    private final BluetoothGattCallback gattCallback = new BluetoothGattCallback() {
+        @SuppressLint("MissingPermission")
+        @Override
+        public void onConnectionStateChange(BluetoothGatt g, int st, int newState) {
+            if (newState == BluetoothProfile.STATE_CONNECTED) {
+                ui.post(() -> { if (gatt != null) gatt.discoverServices(); });
+            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                ui.post(() -> {
+                    boolean was = connected;
+                    closeGatt();
+                    status("disconnected", "");
+                    if (wantConnection && device != null) {
+                        ui.postDelayed(() -> { if (wantConnection && !connected) connectGatt(device); }, was ? 1500 : 3000);
+                    }
+                });
+            }
+        }
+
+        @SuppressLint("MissingPermission")
+        @Override
+        public void onServicesDiscovered(BluetoothGatt g, int st) {
+            ui.post(() -> {
+                if (gatt == null) return;
+                BluetoothGattService svc = gatt.getService(SERVICE);
+                if (svc == null) { status("error", "Ce n'est pas une Granboard."); closeGatt(); device = null; return; }
+                BluetoothGattCharacteristic notifyChar = null, w = null, wFallback = null;
+                List<BluetoothGattCharacteristic> chars = new ArrayList<>(svc.getCharacteristics());
+                for (BluetoothGattCharacteristic c : chars) {
+                    int p = c.getProperties();
+                    if (notifyChar == null && (p & BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0) notifyChar = c;
+                    if (w == null && (p & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) w = c;
+                    if (wFallback == null && (p & BluetoothGattCharacteristic.PROPERTY_WRITE) != 0) wFallback = c;
+                }
+                writeChar = w != null ? w : wFallback;
+                if (notifyChar == null) { status("error", "Granboard : caractéristique introuvable."); return; }
+                gatt.setCharacteristicNotification(notifyChar, true);
+                BluetoothGattDescriptor desc = notifyChar.getDescriptor(CCCD);
+                if (desc == null) { markConnected(); return; }
+                if (Build.VERSION.SDK_INT >= 33) {
+                    gatt.writeDescriptor(desc, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                } else {
+                    writeDescriptorLegacy(desc);
+                }
+            });
+        }
+
+        @Override
+        public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int st) {
+            ui.post(MainActivity.this::markConnected);
+        }
+
+        @Override
+        public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value) {
+            onHit(value);
+        }
+
+        @SuppressWarnings("deprecation")
+        @Override
+        public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {
+            if (Build.VERSION.SDK_INT < 33) onHit(c.getValue());
+        }
+
+        @Override
+        public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int st) {
+            ui.post(() -> { writeBusy = false; pumpWrites(); });
+        }
+    };
+
+    @SuppressWarnings("deprecation")
+    @SuppressLint("MissingPermission")
+    private void writeDescriptorLegacy(BluetoothGattDescriptor desc) {
+        desc.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+        gatt.writeDescriptor(desc);
+    }
+
+    private void markConnected() {
+        if (connected) return;
+        connected = true;
+        status("connected", "");
+        pumpWrites();
+    }
+
+    private void onHit(byte[] value) {
+        if (value == null || value.length == 0) return;
+        final String b64 = Base64.encodeToString(value, Base64.NO_WRAP);
+        js("window.__nativeBle && window.__nativeBle.onData('" + b64 + "')");
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Écriture (LED de la cible), une opération à la fois                 */
+    /* ------------------------------------------------------------------ */
+
+    private void enqueueWrite(byte[] data) {
+        if (!connected || writeChar == null) return;
+        if (writeQueue.size() > 20) writeQueue.pollFirst();
+        writeQueue.addLast(data);
+        pumpWrites();
+    }
+
+    @SuppressWarnings("deprecation")
+    @SuppressLint("MissingPermission")
+    private void pumpWrites() {
+        if (writeBusy || gatt == null || writeChar == null || writeQueue.isEmpty()) return;
+        byte[] data = writeQueue.pollFirst();
+        int type = (writeChar.getProperties() & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
+                ? BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                : BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
+        writeBusy = true;
+        boolean ok;
+        if (Build.VERSION.SDK_INT >= 33) {
+            ok = gatt.writeCharacteristic(writeChar, data, type) == 0;
+        } else {
+            writeChar.setWriteType(type);
+            writeChar.setValue(data);
+            ok = gatt.writeCharacteristic(writeChar);
+        }
+        final boolean sent = ok;
+        // Sécurité : si le rappel n'arrive pas, on libère la file.
+        ui.postDelayed(() -> { if (writeBusy) { writeBusy = false; pumpWrites(); } }, sent ? 250 : 60);
+    }
+}
