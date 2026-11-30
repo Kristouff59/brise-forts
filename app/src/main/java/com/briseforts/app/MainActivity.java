@@ -84,8 +84,11 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient());
         web.addJavascriptInterface(new Bridge(), "AndroidBLE");
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
+        web.requestFocus();
         hideSystemBars();
 
         BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
@@ -124,6 +127,29 @@ public class MainActivity extends Activity {
     }
 
     @SuppressWarnings("deprecation")
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        String k = null;
+        switch (e.getKeyCode()) {
+            case android.view.KeyEvent.KEYCODE_DPAD_UP: k = "up"; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_DOWN: k = "down"; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_LEFT: k = "left"; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_RIGHT: k = "right"; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_CENTER:
+            case android.view.KeyEvent.KEYCODE_ENTER:
+            case android.view.KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case android.view.KeyEvent.KEYCODE_BUTTON_A:
+            case android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: k = "ok"; break;
+            case android.view.KeyEvent.KEYCODE_MENU: k = "menu"; break;
+        }
+        if (k != null && web != null) {
+            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() % 3 == 0)
+                web.evaluateJavascript("window.__key&&window.__key('" + k + "')", null);
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
     @Override
     public void onBackPressed() {
         web.evaluateJavascript("window.__back ? window.__back() : 'exit'", value -> {
