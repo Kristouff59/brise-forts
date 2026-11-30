@@ -1428,7 +1428,7 @@ const BASEBALL=(()=>{
       badge(sp.x,gd?top:sp.y,n,gd?'#ff5d73':'rgba(233,236,239,.78)',gd?17:14)}
     if(!spr(M_.pt<.22?'pitch_windup':M_.pt<.45?'lanceur_lancer':M_.pt<1?'pitch_follow':'lanceur',MOUND.x,MOUND.y,dcol,false))person(MOUND.x,MOUND.y-6,dcol,1,M_.pitch*3);
     for(const r of M_.runners)if(!r.bat||r.p>0.02){const q=Math.min(3.999,r.p),p=basePos(q),mv=r.p<r.to-.005,sg=Math.floor(mv?q:Math.min(3.999,q+.01)),sl=mv&&r.to<4&&r.to-r.p<.16;if(!spr(sl?'run_slide':mv?['coureur1','coureur2','run3'][Math.floor(clock*10)%3]:'run_wait',p.x,p.y+4,bcol,sg===1||sg===2))person(p.x,p.y-4,bcol,1,mv?clock*14:0)}
-    for(const c of M_.cheers)spr('run_cheer',c.x,HOME.y+30-Math.abs(Math.sin(c.t*9))*16,bcol,false);
+    for(const c of (M_.cheers||[]))spr('run_cheer',c.x,HOME.y+30-Math.abs(Math.sin(c.t*9))*16,bcol,false);
     const bt=M_.bt,bpose=bt&&bt.k==='K'&&bt.t<1.6?'bat_strike':bt&&bt.k==='hit'&&bt.t<.1?'bat_contact':bt&&bt.k==='hit'&&bt.t<1?'bat_follow':M_.seq&&M_.seq.ph==='pitch'&&M_.seq.t>.18?'bat_load':'batteur';
     if(M_.phase==='att'){if(!spr(bpose,BOX.x,BOX.y,bcol,false,1.05)){ctx.save();person(HOME.x-46,HOME.y+6,bcol,1.25,0);ctx.translate(HOME.x-40,HOME.y-40);ctx.rotate(-1.2+M_.swing*2.6);ctx.fillStyle='#c79a3a';rr(0,-4,62,8,4);ctx.fill();ctx.restore()}}
     spr(bt&&bt.k==='K'&&bt.t>.45&&bt.t<1.1?'catcher_throw':'catcher',HOME.x+4,HOME.y+86,dcol,false,.95);
