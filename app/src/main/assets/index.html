@@ -1046,7 +1046,7 @@ const BRECHE=(()=>{
     for(const it of g.items){if(it.kind!=='brick')continue;if(it.state==='static'||it.above.some(a=>a.state==='static')){ctx.fillStyle=it.state==='static'?({stone:'#6f675c',dark:'#1f1c24',ice:'#8cc3df',wood:'#3a2616',door:'#2a1a0e'}[it.mat]||'#3b332c'):interior;ctx.fillRect(it.x0,it.y0,it.w,it.h);if(it.state!=='static'){ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(it.x0,it.y0,it.w,5)}}}
     for(const it of g.items){if(it.state==='gone')continue;if(it.kind==='brick')drawBrick(it);else if(it.kind==='roof')drawRoof(it);else if(it.kind==='barrel')drawBarrel(it)}
     for(const it of g.items)if(it.kind==='gob'&&it.state!=='gone')drawGob(it)}
-  function drawGuide(){const sc=g.sector,on=App.guide;if(!on&&!(sc&&sc.t>0))return;ctx.save();const C=g.C,D=Math.PI/180;
+  function drawGuide(){const sc=g.sector,on=App.guide;const busy=g.shots.length||g.queue.length||g.t-g.lastShot<2;g.gA=(g.gA==null?1:g.gA)+((busy?.1:1)-(g.gA==null?1:g.gA))*.15;if(!on&&!(sc&&sc.t>0))return;ctx.save();ctx.globalAlpha=g.gA;const C=g.C,D=Math.PI/180;
     const act=new Set(sectorsWithFort());
     if(on){
       ORDER.forEach((n,i)=>{const a0=(i*18-9)*D,a1=(i*18+9)*D,hot=act.has(n),f=hot?1:.45,odd=i%2;
@@ -1058,7 +1058,7 @@ const BRECHE=(()=>{
       ctx.fillStyle='rgba(40,190,110,.45)';ctx.fillRect(C.x-C.hx*.1,C.y-C.hy*.1,C.hx*.2,C.hy*.2);ctx.fillStyle='rgba(230,55,60,.6)';ctx.fillRect(C.x-C.hx*.045,C.y-C.hy*.045,C.hx*.09,C.hy*.09)}
     if(sc&&sc.t>0){ctx.globalAlpha=Math.min(1,sc.t)*.55;ctx.fillStyle='#ffb020';
       if(sc.bull)ctx.fillRect(C.x-C.hx*.1,C.y-C.hy*.1,C.hx*.2,C.hy*.2);
-      else{const i=ORDER.indexOf(sc.n),bd={in:[GUIDE[0],GUIDE[1]],T:[GUIDE[1],GUIDE[2]],out:[GUIDE[2],GUIDE[3]],D:[GUIDE[3],GUIDE[4]]}[sc.ring];sectorPoly((i*18-9)*D,(i*18+9)*D,bd[0],bd[1]);ctx.fill()}ctx.globalAlpha=1}
+      else{const i=ORDER.indexOf(sc.n),bd={in:[GUIDE[0],GUIDE[1]],T:[GUIDE[1],GUIDE[2]],out:[GUIDE[2],GUIDE[3]],D:[GUIDE[3],GUIDE[4]]}[sc.ring];sectorPoly((i*18-9)*D,(i*18+9)*D,bd[0],bd[1]);ctx.fill()}ctx.globalAlpha=g.gA}
     if(on){ORDER.forEach((n,i)=>{const a=i*18*D,p=AP(a,1),dx=p.x-C.x,dy=p.y-C.y,l=Math.hypot(dx,dy)||1,x=p.x+dx/l*30,y=p.y+dy/l*30,hot=act.has(n),hit=sc&&sc.t>0&&sc.n===n;
       ctx.fillStyle=hit?'#ffb020':hot?'rgba(11,13,17,.9)':'rgba(11,13,17,.5)';ctx.beginPath();ctx.arc(x,y,19,0,7);ctx.fill();ctx.strokeStyle=hit?'#fff':hot?'#ffb020':'rgba(255,255,255,.25)';ctx.lineWidth=2.5;ctx.stroke();
       ctx.fillStyle=hit?'#14110c':hot?'#fff':'rgba(255,255,255,.55)';ctx.font='800 19px Inter,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(n,x,y+1)})}
@@ -1298,7 +1298,8 @@ const PIRATES=(()=>{
     ctx.beginPath();ctx.moveTo(-2000,G.y+4);for(let x=-600;x<=2200;x+=20)ctx.lineTo(x,G.y+4+Math.sin(x*.02+clock*1.6)*4*amp);ctx.lineTo(4000,G.y+4);ctx.lineTo(4000,H+600);ctx.lineTo(-2000,H+600);ctx.fill();}
     if(!(hasBg&&s.cv))ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=3;if(!(hasBg&&s.cv)){ctx.beginPath();ctx.ellipse(G.x,G.y+8,170*G.s,16*G.s,0,0,Math.PI);ctx.stroke();}
     // guide : numéros autour du navire + points faibles
-    if(s.hp>0&&!M_.anim){
+    {const busy=M_.shots.length||M_.t-M_.lastShot<1.6;M_.gA=(M_.gA==null?1:M_.gA)+((busy?.12:1)-(M_.gA==null?1:M_.gA))*.15}
+    if(s.hp>0&&!M_.anim){ctx.save();ctx.globalAlpha=M_.gA;
       if(App.guide){ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=1.2;ctx.setLineDash([5,7]);
         for(let i=0;i<20;i++){const a=(i*18+9)*Math.PI/180,p0=toScreen(local(a,.1),G),p1=toScreen(local(a,1),G);ctx.beginPath();ctx.moveTo(p0.x,p0.y);ctx.lineTo(p1.x,p1.y);ctx.stroke()}
         for(const r of [.45,.6,.86,1]){const c=[0,1,2,3].map(k=>toScreen({x:(k%3?1:-1)*BX*r,y:-BY+(k<2?-1:1)*BY*r},G));ctx.beginPath();ctx.moveTo(c[0].x,c[0].y);ctx.lineTo(c[1].x,c[1].y);ctx.lineTo(c[2].x,c[2].y);ctx.lineTo(c[3].x,c[3].y);ctx.closePath();ctx.stroke()}
@@ -1308,6 +1309,7 @@ const PIRATES=(()=>{
       for(const n of s.weak){const i=ORDER.indexOf(n),p=toScreen(local(i*18*Math.PI/180,.6),G),pr=20+Math.sin(clock*5)*4;
         ctx.strokeStyle='#ff5d73';ctx.lineWidth=4;ctx.beginPath();ctx.arc(p.x,p.y,pr,0,7);ctx.stroke();ctx.beginPath();ctx.moveTo(p.x-pr-8,p.y);ctx.lineTo(p.x+pr+8,p.y);ctx.moveTo(p.x,p.y-pr-8);ctx.lineTo(p.x,p.y+pr+8);ctx.stroke();
         ctx.fillStyle='rgba(255,93,115,.25)';ctx.beginPath();ctx.arc(p.x,p.y,pr,0,7);ctx.fill()}
+      ctx.restore();
       // barre de vie du navire
       const BY0=H-70;ctx.fillStyle='rgba(11,13,17,.85)';rr(800-180,BY0-22,360,44,10);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 17px Inter,system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
       ctx.fillText(s.name,800-166,BY0-8);ctx.textAlign='right';ctx.fillStyle='#9aa3ae';ctx.fillText(s.hp+' / '+s.max+' PV',800+166,BY0-8);
