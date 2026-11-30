@@ -1307,7 +1307,7 @@ const BASEBALL=(()=>{
   const TOP=[11,14,9,12,5,20,1,18,4,13,6],BOT=[10,15,2,17,3,19,7,16,8];
   const SPOT={};
   TOP.forEach((n,i)=>{const t=i/(TOP.length-1),x=lerp(230,1370,t);SPOT[n]={x,y:378+Math.pow((x-800)/570,2)*30,far:1}});
-  BOT.forEach((n,i)=>{const t=i/(BOT.length-1),x=lerp(1080,520,t);SPOT[n]={x,y:592-Math.sin(t*Math.PI)*118,far:0}});
+  BOT.forEach((n,i)=>{const t=i/(BOT.length-1),a=.25+t*(Math.PI-.5);SPOT[n]={x:800+Math.cos(a)*300,y:520-Math.sin(a)*88,far:0}});
   const CPU={name:'Équipe adverse',color:'#8a2b2b'};
   let M_=null;
   function newMatch(players,len){
@@ -1416,7 +1416,7 @@ const BASEBALL=(()=>{
       let top=sp.y;if(gd){const jump=M_.catchAt===n?Math.abs(Math.sin(clock*10))*14:0;if(!spr(M_.catchAt===n?'defenseur_attrape':'defenseur',sp.x,sp.y+18-jump,dcol,sp.x>800))person(sp.x,sp.y+20-jump,dcol,1,clock*3);top=sp.y+18-74*dsc(sp.y)-14}
       badge(sp.x,gd?top:sp.y,n,gd?'#ff5d73':'rgba(233,236,239,.78)',gd?17:14)}
     if(!spr(M_.pitch>.35?'lanceur_lancer':'lanceur',MOUND.x,MOUND.y,dcol,false))person(MOUND.x,MOUND.y-6,dcol,1,M_.pitch*3);
-    for(const r of M_.runners)if(!r.bat||r.p>0.02){const q=Math.min(3.999,r.p),p=basePos(q),mv=r.p<r.to-.005,sg=Math.floor(mv?q:Math.min(3.999,q+.01));if(!spr(mv?(Math.floor(clock*9)%2?'coureur1':'coureur2'):'defenseur',p.x,p.y+4,bcol,sg===1||sg===2))person(p.x,p.y-4,bcol,1,mv?clock*14:0)}
+    for(const r of M_.runners)if(!r.bat||r.p>0.02){const q=Math.min(3.999,r.p),p=basePos(q),mv=r.p<r.to-.005,sg=Math.floor(mv?q:Math.min(3.999,q+.01));if(!spr(mv?(Math.floor(clock*9)%2?'coureur1':'coureur2'):'coureur2',p.x,p.y+4,bcol,sg===1||sg===2))person(p.x,p.y-4,bcol,1,mv?clock*14:0)}
     if(M_.phase==='att'){if(!spr(M_.swing>.3?'batteur_frappe':'batteur',BOX.x,BOX.y,bcol,false,1.05)){ctx.save();person(HOME.x-46,HOME.y+6,bcol,1.25,0);ctx.translate(HOME.x-40,HOME.y-40);ctx.rotate(-1.2+M_.swing*2.6);ctx.fillStyle='#c79a3a';rr(0,-4,62,8,4);ctx.fill();ctx.restore()}}
     if(M_.seq&&M_.seq.ph==='pitch'){const u=Math.min(1,M_.seq.t/.5),x=lerp(MOUND.x+12,HOME.x-40,u),y=lerp(MOUND.y-48,HOME.y-52,u)-Math.sin(u*Math.PI)*20,br=5+u*4;if(bok('balle')){ctx.drawImage(BI.balle,x-br,y-br,br*2,br*2)}else{ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,br,0,7);ctx.fill()}}
     if(M_.ball){const b=M_.ball,u=Math.min(1,b.u),hgt=4*b.h*u*(1-u);ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(lerp(b.S.x,b.P.x,u),lerp(b.S.y,b.P.y,u),6,3,0,0,7);ctx.fill();{const br=6+hgt/40;if(bok('balle'))ctx.drawImage(BI.balle,b.x-br,b.y-br,br*2,br*2);else{ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,br,0,7);ctx.fill()}}}
