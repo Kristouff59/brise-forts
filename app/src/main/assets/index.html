@@ -1302,7 +1302,7 @@ const BASEBALL=(()=>{
       for(let i=0;i<p.length;i+=4){const R=p[i],G=p[i+1],Bb=p[i+2],mx=Math.max(R,G,Bb),mn=Math.min(R,G,Bb);if(mx>130&&mx-mn<40){const l=Math.min(1.15,mx/235);p[i]=Math.min(255,r*l);p[i+1]=Math.min(255,g*l);p[i+2]=Math.min(255,b*l)}}x.putImageData(d,0,0)}
     return TC[key]=c}
   const dsc=y=>.55+Math.max(0,Math.min(1.2,(y-380)/420))*.6;
-  function spr(k,x,y,col,flip,mul=1){const c=tinted(k,col);if(!c)return false;const h=74*dsc(y)*mul*(c.height/225),w=h*c.width/c.height;ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);ctx.drawImage(c,-w/2,-h,w,h);ctx.restore();return true}
+  function spr(k,x,y,col,flip,mul=1,rot=0){const c=tinted(k,col);if(!c)return false;const h=74*dsc(y)*mul*(c.height/225),w=h*c.width/c.height;ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);if(flip)ctx.scale(-1,1);ctx.drawImage(c,-w/2,-h,w,h);ctx.restore();return true}
   const TH=[{sky:['#5fb2ee','#d8f0ff'],sun:1},{sky:['#33417a','#ff9a5a'],sun:2},{sky:['#07102a','#1d2b5c'],night:1}];
   const TOP=[11,14,9,12,5,20,1,18,4,13,6],BOT=[10,15,2,17,3,19,7,16,8];
   const SPOT={};
@@ -1367,7 +1367,8 @@ const BASEBALL=(()=>{
     if(M_.seq){const q=M_.seq;q.t+=dt;
       if(q.ph==='pitch'&&q.t>=.5){q.ph='hit';q.t=0;if(q.o.k!=='K')M_.swing=1;contact(q.o)}
       else if(q.ph==='hit'&&q.t>=.25&&!M_.ball&&M_.runners.every(r=>Math.abs(r.p-r.to)<.01)){M_.seq=null;M_.catchAt=null}}
-    if(M_.ball){const b=M_.ball;b.u+=1/b.T;const u=Math.min(1,b.u);b.x=lerp(b.S.x,b.P.x,u);b.y=lerp(b.S.y,b.P.y,u)-4*b.h*u*(1-u);if(b.u>=1){M_.ball=null;if(M_.catchAt!=null)M_.caught={n:M_.catchAt,t:0}}}
+    if(M_.ball){const b=M_.ball;b.u+=1/b.T;const u=Math.min(1,b.u);b.x=lerp(b.S.x,b.P.x,u);b.y=lerp(b.S.y,b.P.y,u)-4*b.h*u*(1-u);if(b.u>=1){M_.ball=null;if(M_.catchAt!=null)M_.caught={n:M_.catchAt,t:0};else if(b.P.y>200){const dx=b.P.x-HOME.x,dy=b.P.y-HOME.y,l=Math.hypot(dx,dy)||1;M_.roll={x:b.P.x,y:b.P.y,vx:dx/l*230,vy:dy/l*230,t:0}}}}
+    if(M_.roll){const r=M_.roll;r.t+=dt;r.x+=r.vx*dt;r.y+=r.vy*dt;r.vx*=.965;r.vy*=.965;if(r.t>1.3)M_.roll=null}
     for(const r of M_.runners){if(r.p<r.to){r.p=Math.min(r.to,r.p+dt*2.6);if(r.p>=4&&!r.scored){r.scored=1;M_.runs[batter()]++;M_.cheers.push({x:HOME.x+(M()-.5)*80,t:0});FX.texts.push({x:HOME.x,y:HOME.y-70,t:'+1 point',life:1.3,big:true});SFX.win()}}}
     M_.runners=M_.runners.filter(r=>!(r.scored&&r.p>=4));
   }
@@ -1419,9 +1420,11 @@ const BASEBALL=(()=>{
       let top=sp.y;if(gd){let k='defenseur',fx=sp.x,fy=sp.y+18,fl=sp.x>800;const ch=M_.chase&&M_.chase.n===n?M_.chase:null,cg=M_.caught&&M_.caught.n===n?M_.caught:null;
         if(M_.catchAt===n&&M_.ball){k='defenseur_attrape';fy-=Math.abs(Math.sin(clock*10))*10}
         else if(cg){k=cg.t<.75?'field_proud':'field_throw'}
-        else if(ch){const dx=ch.P.x-sp.x,dy=ch.P.y-sp.y,d=Math.hypot(dx,dy)||1,reach=Math.min(d*.7,140),f=ch.t<ch.T?ch.t/ch.T:ch.t<ch.T+.6?1:Math.max(0,1-(ch.t-ch.T-.6)/.8);
-          fx=sp.x+dx/d*reach*f;fy=sp.y+18+dy/d*reach*f;fl=dx<0;k=ch.t<ch.T?'field_run':ch.t<ch.T+.6?'field_dive':(f>0?'field_run':'defenseur');if(k==='field_run'&&ch.t>ch.T+.6)fl=!fl;if(k==='defenseur')fl=sp.x>800}
-        if(!spr(k,fx,fy,dcol,fl))person(sp.x,sp.y+20,dcol,1,clock*3);top=sp.y+18-74*dsc(sp.y)-14}
+        else if(ch){const dx=ch.P.x-sp.x,dy=ch.P.y-sp.y,d=Math.hypot(dx,dy)||1,reach=Math.max(0,Math.min(d-55,120)),D1=ch.T+.15,D2=D1+.7,f=ch.t<D1?Math.min(1,ch.t/ch.T):ch.t<D2?1:Math.max(0,1-(ch.t-D2)/.8);
+          fx=sp.x+dx/d*reach*f;fy=sp.y+18+dy/d*reach*f;fl=dx<0;k=ch.t<D1?'field_run':ch.t<D2?'field_dive':(f>0?'field_run':'defenseur');if(k==='field_run'&&ch.t>D2)fl=!fl;if(k==='defenseur')fl=sp.x>800;
+          if(k==='field_dive'&&!ch.puff){ch.puff=1;smokeBurst(fx,fy-4,4,'#c9a77a',8);FX.texts.push({x:fx,y:fy-70*dsc(fy),t:'Manqué !',life:1.1})}}
+        let rot=0;if(k==='field_run'){fy-=Math.abs(Math.sin(clock*15))*6;rot=Math.sin(clock*15)*.09}
+        if(!spr(k,fx,fy,dcol,fl,1,rot))person(sp.x,sp.y+20,dcol,1,clock*3);top=sp.y+18-74*dsc(sp.y)-14}
       badge(sp.x,gd?top:sp.y,n,gd?'#ff5d73':'rgba(233,236,239,.78)',gd?17:14)}
     if(!spr(M_.pt<.22?'pitch_windup':M_.pt<.45?'lanceur_lancer':M_.pt<1?'pitch_follow':'lanceur',MOUND.x,MOUND.y,dcol,false))person(MOUND.x,MOUND.y-6,dcol,1,M_.pitch*3);
     for(const r of M_.runners)if(!r.bat||r.p>0.02){const q=Math.min(3.999,r.p),p=basePos(q),mv=r.p<r.to-.005,sg=Math.floor(mv?q:Math.min(3.999,q+.01)),sl=mv&&r.to<4&&r.to-r.p<.16;if(!spr(sl?'run_slide':mv?['coureur1','coureur2','run3'][Math.floor(clock*10)%3]:'run_wait',p.x,p.y+4,bcol,sg===1||sg===2))person(p.x,p.y-4,bcol,1,mv?clock*14:0)}
@@ -1431,6 +1434,7 @@ const BASEBALL=(()=>{
     spr(bt&&bt.k==='K'&&bt.t>.45&&bt.t<1.1?'catcher_throw':'catcher',HOME.x+4,HOME.y+86,dcol,false,.95);
     if(M_.seq&&M_.seq.ph==='pitch'){const u=Math.min(1,M_.seq.t/.5),x=lerp(MOUND.x+12,HOME.x-40,u),y=lerp(MOUND.y-48,HOME.y-52,u)-Math.sin(u*Math.PI)*20,br=5+u*4;if(bok('balle')){ctx.drawImage(BI.balle,x-br,y-br,br*2,br*2)}else{ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,br,0,7);ctx.fill()}}
     if(M_.ball){const b=M_.ball,u=Math.min(1,b.u),hgt=4*b.h*u*(1-u);ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(lerp(b.S.x,b.P.x,u),lerp(b.S.y,b.P.y,u),6,3,0,0,7);ctx.fill();{const br=6+hgt/40;if(bok('balle'))ctx.drawImage(BI.balle,b.x-br,b.y-br,br*2,br*2);else{ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,br,0,7);ctx.fill()}}}
+    if(M_.roll){const r=M_.roll,hb=Math.abs(Math.sin(r.t*9))*14*Math.max(0,1-r.t),br=6*dsc(r.y);ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(r.x,r.y,br,br*.5,0,0,7);ctx.fill();if(bok('balle'))ctx.drawImage(BI.balle,r.x-br,r.y-hb-br*2,br*2,br*2)}
     // tableau des scores
     const rows=M_.players.map((p,i)=>({p,i,r:M_.runs[i]})).slice(0,4),bh=56+rows.length*34+(M_.n===1?22:0);
     const PY=Math.max(0,(M_.yT||0)+14-120);ctx.save();ctx.translate(0,PY);ctx.fillStyle='rgba(11,13,17,.9)';rr(30,120,300,bh,14);ctx.fill();ctx.textBaseline='middle';
