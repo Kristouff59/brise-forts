@@ -1146,11 +1146,15 @@ const PIRATES=(()=>{
     return {x,y:wy+dy,s:sc,rot,wl:wy+bob}}
   function local(a,r){const u=Math.sin(a),v=-Math.cos(a),k=1/Math.max(Math.abs(u),Math.abs(v));return {x:u*k*r*BX,y:-BY+v*k*r*BY}}
   function toScreen(p,G){const c=Math.cos(G.rot),s=Math.sin(G.rot);return {x:G.x+(p.x*c-p.y*s)*G.s,y:G.y+(p.x*s+p.y*c)*G.s}}
-  function turn(){const p=M_.cur,ps=P(),s=ps.ship;return {p,title:M_.players[p].name,tag:'Volée '+(ps.vols+1)+' / '+M_.len,
+  function turn(){const p=M_.cur,ps=P(),s=ps.ship;if(!s.shown&&!M_.anim){s.shown=true;s.ds=Math.min(2,Math.max(0,s.vol));M_.target=s.ds;M_.anim={type:'arrive',t:0}}return {p,title:M_.players[p].name,tag:'Volée '+(ps.vols+1)+' / '+M_.len,
     sub:(M_.n>1?'':'')+s.name+' · '+s.hp+' / '+s.max+' PV'+(s.vol>=2?' · dernière volée avant qu’il s’échappe':''),prev:null}}
   function beginTurn(){const ps=P();ps.vols++;ps.ship.vol++;M_.phase='play';M_.target=Math.min(2,ps.ship.vol-1)}
   function dart(h){
     if(!M_||M_.phase!=='play'||h.btn)return false;
+    M_.lastShot=M_.t;M_.pend=M_.pend||[];
+    if(M_.anim||!SH().shown||M_.pend.length){M_.pend.push(h);App.toast((h.m===3?'T':h.m===2?'D':'')+(h.n===25?(h.m===2?'50':'25'):h.n===0?'Raté':h.n),'Tir en attente du prochain navire');return true}
+    fire(h);return true}
+  function fire(h){
     const s=SH();M_.lastShot=M_.t;
     let lp;
     if(h.n===0){lp=null}
@@ -1159,7 +1163,6 @@ const PIRATES=(()=>{
     M_.shots.push({lp,u:0,T:34,h});SFX.cannon();FX.shake+=4;FX.parts.push({ty:'fire',x:800,y:H-10,vx:0,vy:-2,s:60,c:'#ffb02e',life:.25});smokeBurst(800,H+10,6,'#cfc9c0',24);
     const weak=h.n>=1&&h.n<=20&&s.hp>0&&s.weak.includes(h.n);
     App.toast(h.n===0?'Raté':h.n===25?(h.m===2?'50':'25'):(h.m===3?'T':h.m===2?'D':'')+h.n,h.n===0?'Le boulet tombe à l’eau':weak?'Point faible !':h.n===25?(h.m===2?'Sainte-barbe !':'Plein centre'):'Feu !');
-    return true;
   }
   function land(sh){
     const s=SH(),G=geom(),h=sh.h;
@@ -1171,7 +1174,7 @@ const PIRATES=(()=>{
     s.holes.push({x:sh.lp.x,y:sh.lp.y,r:8+sh.dmg*3,f:sh.dmg>=3?1.5:0});holeOn(s,sh.lp.x,sh.lp.y,8+sh.dmg*3);
     const real=Math.min(s.hp,sh.dmg);s.hp-=real;ps.dmg+=real;
     FX.texts.push({x:p.x,y:p.y-30,t:'−'+sh.dmg+(sh.weak?' ×2':''),life:1.2,big:sh.weak||sh.dmg>=4});
-    if(s.hp<=0){ps.sunk++;ps.k++;M_.anim={type:'sink',t:0,side:M()<.5?-1:1};SFX.boom(true);FX.texts.push({x:800,y:250,t:s.name+' coulé !',life:2,big:true});App.toast('⚓ '+ps.sunk,s.name+' coulé')}
+    if(s.hp<=0){ps.sunk++;ps.k++;M_.anim={type:'sink',t:0,side:M()<.5?-1:1};M_.pend=M_.pend||[];for(const o of M_.shots)if(o!==sh&&!o.done){o.done=1;M_.pend.push(o.h)}SFX.boom(true);FX.texts.push({x:800,y:250,t:s.name+' coulé !',life:2,big:true});App.toast('⚓ '+ps.sunk,s.name+' coulé')}
   }
   function splash(x,y){for(let i=0;i<18;i++)FX.parts.push({ty:'spark',x:x+(M()-.5)*24,y,vx:(M()-.5)*5,vy:-3-M()*7,s:3+M()*3,c:M()<.5?'#e8f6ff':'#9fd3f2',life:.9});FX.parts.push({ty:'ring',x,y,r:50,life:.5,c:'rgba(230,246,255,.9)'})}
   function step(){
@@ -1186,21 +1189,22 @@ const PIRATES=(()=>{
       if(Math.abs(a.t-.4)<dt){SFX.boom(false);FX.shake+=6}
       if(Math.abs(a.t-2.35)<dt){for(let i=0;i<40;i++)FX.parts.push({ty:'spark',x:G.x+(M()-.5)*w,y:G.wl,vx:(M()-.5)*9,vy:-3-M()*9,s:3+M()*4,c:M()<.5?'#ffffff':'#bfe3f7',life:1.1});SFX.hit()}}
     if(a){a.t+=dt;
-      if(a.type==='sink'&&a.t>=2.7){const ps=P();ps.ship=newShip(ps.k);ps.ship.vol=M_.phase==='play'||M_.phase==='settle'?1:0;M_.target=0;M_.anim={type:'arrive',t:0}}
-      else if(a.type==='escape'&&a.t>=1.7){const ps=P();ps.ship=newShip(ps.k);M_.anim={type:'arrive',t:0}}
-      else if(a.type==='arrive'&&a.t>=1)M_.anim=null}
+      if(a.type==='sink'&&a.t>=2.7){const ps=P();ps.ship=newShip(ps.k);M_.target=0;if(M_.phase==='play'||(M_.pend&&M_.pend.length)){ps.ship.shown=true;M_.anim={type:'arrive',t:0};SFX.whoosh()}else M_.anim=null}
+      else if(a.type==='escape'&&a.t>=1.7){const ps=P();ps.ship=newShip(ps.k);M_.anim=null}
+      else if(a.type==='arrive'&&a.t>=1.25){M_.anim=null;M_.pendT=M_.t+.35}}
+    if(!M_.anim&&M_.pend&&M_.pend.length&&SH().shown&&SH().hp>0&&M_.t>=(M_.pendT||0)){fire(M_.pend.shift());M_.pendT=M_.t+.45}
     if(s.hp>0)for(const h of s.holes)if(h.f>0&&M()<.25){const G=geom(),p=toScreen(h,G);FX.parts.push({ty:'fire',x:p.x+(M()-.5)*10,y:p.y,vx:(M()-.5),vy:-1-M()*2,s:6+M()*8,c:M()<.5?'#ffb02e':'#ff5a1f',life:.5})}
     const sea=seaOf(s.k);if(sea.storm){M_.bolt-=dt;if(M_.bolt<-M()*8-3){M_.bolt=.3;let x=200+M()*1200,y=0;M_.boltP=[[x,y]];while(y<HZ){y+=20+M()*40;x+=(M()-.5)*70;M_.boltP.push([x,y])}if(M()<.6)setTimeout(()=>{try{SFX.boom(false)}catch(e){}},300+M()*500)}}
     {const G=geom();for(const sh of M_.shots){const u=sh.u,tp=sh.lp?toScreen(sh.lp,G):{x:800,y:G.y},x=lerp(800,tp.x,u),y=lerp(H+40,tp.y,u)-Math.sin(u*Math.PI)*120;
       FX.parts.push({ty:'smoke',x:x+(M()-.5)*4,y:y+(M()-.5)*4,vx:(M()-.5)*.4,vy:-.2,s:lerp(10,3,u),c:'#d9d4cc',life:.5})}}
-    if(s.hp>0&&!M_.anim&&s.cv){M_.efire=(M_.efire==null?3+M()*4:M_.efire)-dt;
+    if(s.hp>0&&!M_.anim&&s.cv&&s.shown){M_.efire=(M_.efire==null?3+M()*4:M_.efire)-dt;
       if(M_.efire<=0){M_.efire=4+M()*6;const G=geom(),side=M()<.5?-1:1,lx=side*s.lw*(.12+M()*.2),ly=s.top*(.14+M()*.08),p=toScreen({x:lx,y:ly},G);
         for(let i=0;i<10;i++)FX.parts.push({ty:'spark',x:p.x,y:p.y,vx:side*(2+M()*5),vy:(M()-.5)*3,s:2+M()*3,c:M()<.5?'#ffd27a':'#ff8a2e',life:.35});
         FX.parts.push({ty:'fire',x:p.x+side*6,y:p.y,vx:side*1.5,vy:0,s:14*G.s,c:'#ffb02e',life:.25});smokeBurst(p.x+side*14,p.y,3,'#b9b2a8',10*G.s);
         try{SFX.thud(4)}catch(e){}
         const sx=300+M()*1000;setTimeout(()=>{if(!M_)return;for(let i=0;i<22;i++)FX.parts.push({ty:'spark',x:sx+(M()-.5)*30,y:840,vx:(M()-.5)*5,vy:-4-M()*9,s:3+M()*4,c:M()<.5?'#f2fbff':'#a9d8f2',life:1});try{SFX.hit()}catch(e){}},700+M()*300)}}
   }
-  function idle(){return !M_.shots.length&&!M_.anim&&M_.t-M_.lastShot>.9}
+  function idle(){return !M_.shots.length&&!M_.anim&&!(M_.pend&&M_.pend.length)&&M_.t-M_.lastShot>.9}
   function endTurn(){
     const ps=P();M_.phase='wait';
     if(ps.ship.hp>0&&ps.ship.vol>=3){M_.anim={type:'escape',t:0};SFX.whoosh();App.toast('',ps.ship.name+' s’échappe… un autre arrive',2200);M_.escapeFor=M_.cur}
@@ -1208,7 +1212,7 @@ const PIRATES=(()=>{
     if(M_.turnNo>=M_.len*M_.n)return 'over';
     return 'next';
   }
-  function advance(){if(M_.anim)return false;M_.cur=(M_.cur+1)%M_.n;M_.target=Math.min(2,Math.max(0,SH().vol-1));SH().ds=M_.target;return true}
+  function advance(){if(M_.anim)return false;const prev=P().ship;M_.cur=(M_.cur+1)%M_.n;if(M_.n>1&&prev.shown)prev.shown=false;M_.target=Math.min(2,Math.max(0,SH().vol-1));SH().ds=M_.target;return true}
   function scores(){return M_.ps.map(p=>p.sunk)}
   function results(){return M_.ps.map((p,i)=>({i,v:p.sunk,score:p.sunk*1000+p.dmg,main:p.sunk+' navire'+(p.sunk>1?'s':'')+' coulé'+(p.sunk>1?'s':''),sub:p.dmg+' dégâts'})).sort((a,b)=>b.score-a.score)}
   function hud(){const s=SH();return {title:'Navire '+(s.k+1)+' · '+s.name,text:s.hp+' / '+s.max+' PV · points faibles '+s.weak.join(' et '),prog:1-s.hp/s.max}}
@@ -1285,9 +1289,9 @@ const PIRATES=(()=>{
     if(hasBg&&th.storm&&M_.bolt>0){ctx.fillStyle='rgba(230,230,255,'+M_.bolt*2+')';ctx.fillRect(-2000,-1000,6000,3000)}
     const amp=th.storm?2:1;ctx.strokeStyle=hasBg?'rgba(255,255,255,.07)':'rgba(255,255,255,.16)';ctx.lineWidth=2;if(!hasBg)for(let r=0;r<12;r++){const y=HZ+12+r*r*4;ctx.beginPath();for(let x=-600;x<=2200;x+=24)ctx.lineTo(x,y+Math.sin(x*.015+clock*1.3+r)*(2+r*.6)*amp);ctx.stroke()}
     const G=geom();
-    if(s.hp>0||(M_.anim&&M_.anim.type==='sink')){ctx.save();if(M_.anim){ctx.beginPath();ctx.rect(-4000,-4000,9000,G.wl+6+4000);ctx.clip()}drawShip(s,G);ctx.restore()}
+    if((s.shown||M_.anim)&&(s.hp>0||(M_.anim&&M_.anim.type==='sink'))){ctx.save();if(M_.anim){ctx.beginPath();ctx.rect(-4000,-4000,9000,G.wl+6+4000);ctx.clip()}drawShip(s,G);ctx.restore()}
     // eau devant la coque
-    if(hasBg&&s.cv&&(s.hp>0||(M_.anim&&M_.anim.type==='sink'))){const c=seaCol(th0.bg,G.wl+14),rx=s.lw*G.s*.6,ry=70*G.s;
+    if(hasBg&&s.cv&&(s.shown||M_.anim)&&(s.hp>0||(M_.anim&&M_.anim.type==='sink'))){const c=seaCol(th0.bg,G.wl+14),rx=s.lw*G.s*.6,ry=70*G.s;
       ctx.save();ctx.translate(G.x,G.wl+8);ctx.scale(1,ry/rx);const rg=ctx.createRadialGradient(0,0,0,0,0,rx);rg.addColorStop(0,c+'f2');rg.addColorStop(.55,c+'d0');rg.addColorStop(1,c+'00');
       ctx.fillStyle=rg;ctx.beginPath();ctx.rect(-rx,0,rx*2,rx);ctx.fill();ctx.restore();
       ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(G.x,G.wl+8,s.lw*G.s*(.42+Math.sin(clock*1.2)*.02),12*G.s,0,0,Math.PI);ctx.stroke();
@@ -1299,7 +1303,7 @@ const PIRATES=(()=>{
     if(!(hasBg&&s.cv))ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=3;if(!(hasBg&&s.cv)){ctx.beginPath();ctx.ellipse(G.x,G.y+8,170*G.s,16*G.s,0,0,Math.PI);ctx.stroke();}
     // guide : numéros autour du navire + points faibles
     {const busy=M_.shots.length||M_.t-M_.lastShot<1.6;M_.gA=(M_.gA==null?1:M_.gA)+((busy?.12:1)-(M_.gA==null?1:M_.gA))*.15}
-    if(s.hp>0&&!M_.anim){ctx.save();ctx.globalAlpha=M_.gA;
+    if(s.hp>0&&!M_.anim&&s.shown){ctx.save();ctx.globalAlpha=M_.gA;
       if(App.guide){ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=1.2;ctx.setLineDash([5,7]);
         for(let i=0;i<20;i++){const a=(i*18+9)*Math.PI/180,p0=toScreen(local(a,.1),G),p1=toScreen(local(a,1),G);ctx.beginPath();ctx.moveTo(p0.x,p0.y);ctx.lineTo(p1.x,p1.y);ctx.stroke()}
         for(const r of [.45,.6,.86,1]){const c=[0,1,2,3].map(k=>toScreen({x:(k%3?1:-1)*BX*r,y:-BY+(k<2?-1:1)*BY*r},G));ctx.beginPath();ctx.moveTo(c[0].x,c[0].y);ctx.lineTo(c[1].x,c[1].y);ctx.lineTo(c[2].x,c[2].y);ctx.lineTo(c[3].x,c[3].y);ctx.closePath();ctx.stroke()}
