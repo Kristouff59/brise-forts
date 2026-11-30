@@ -439,7 +439,7 @@ function wakeAll(world){for(const b of Composite.allBodies(world))if(!b.isStatic
 function sleepCheck(world){
   const all=Composite.allBodies(world);
   for(const b of all){if(!b.isSleeping)continue;
-    const bb=b.bounds,reg={min:{x:bb.min.x+3,y:bb.max.y-2},max:{x:bb.max.x-3,y:bb.max.y+6}};
+    const bb=b.bounds,reg={min:{x:bb.min.x-3,y:(bb.min.y+bb.max.y)/2},max:{x:bb.max.x+3,y:bb.max.y+6}};
     const under=Query.region(all,reg).filter(o=>o!==b&&o.parent!==b);
     if(!under.length||under.every(o=>!o.isStatic&&!o.isSleeping&&o.speed>.6))Sleeping.set(b,false)}
 }
@@ -521,10 +521,10 @@ const SIEGE=(()=>{
   const sok=k=>SI[k]&&SI[k].complete&&SI[k].naturalWidth>0;
   const BGC={meadow:['#98c7e6','#523620'],hills:['#58b6eb','#5a3b24'],snow:['#8ba0b2','#6f6660'],desert:['#cab595','#8e4c1e'],dusk:['#635689','#33150b'],night:['#0e1e43','#0e1421'],ember:['#602729','#281b1a'],storm:['#2d2a3c','#19131b']};
   const PAT={};function pat(m){if(PAT[m])return PAT[m];const k={wood:'tex_bois',stone:'tex_pierre'}[m];if(!sok(k))return null;return PAT[m]=ctx.createPattern(SI[k],'repeat')}
-  function sball(kind,R){const key=kind==='bomb'||kind==='bull'?'bombe':kind==='meteor'?'meteore':'boulet';if(!sok(key))return ball(kind,R);const im=SI[key],ar=im.naturalHeight/im.naturalWidth;
+  function sball(kind,R,ang){const key=kind==='bomb'||kind==='bull'?'bombe':kind==='meteor'?'meteore':'boulet';if(!sok(key))return ball(kind,R);const im=SI[key],ar=im.naturalHeight/im.naturalWidth;
     if(key==='boulet'){ctx.drawImage(im,-R,-R,2*R,2*R);return}
     if(key==='bombe'){const w=R*2.5,h=w*ar;ctx.drawImage(im,-w*.43,-h*.6,w,h);return}
-    const w=R*3.3,h=w*ar;ctx.save();ctx.scale(-1,1);ctx.drawImage(im,-w*.43,-h*.6,w,h);ctx.restore()}
+    const w=R*3.3,h=w*ar;ctx.save();ctx.rotate((ang==null?Math.PI/4:ang)-2.36);ctx.drawImage(im,-w*.4,-h*.66,w,h);ctx.restore()}
   const MAT={wood:{d:.0015,hp:60,score:50},stone:{d:.004,hp:160,score:100},ice:{d:.0012,hp:24,score:40}};
   const TH={
     meadow:{sky:['#5fb8ff','#cdeeff'],far:'#7fb98a',near:'#4f9a4a',ground:'#6b4a2b',grass:'#5aa83e',sun:1},
@@ -653,7 +653,7 @@ const SIEGE=(()=>{
     for(const s of g.shots){
       if(s.target&&!s.target.plugin.k.dead)s.E={x:s.target.position.x,y:s.target.position.y};
       s.u+=1/s.T;const u=s.u;s.x=s.S.x+(s.E.x-s.S.x)*u;s.y=s.S.y+(s.E.y-s.S.y)*u-4*s.h*u*(1-u);
-      if(s.kind==='meteor')FX.parts.push({ty:'fire',x:s.x,y:s.y,vx:M()*2,vy:-M()*2,s:26,c:'#ff7a1f',life:.6});
+      if(s.kind==='meteor'){const vx=s.E.x-s.S.x,vy=(s.E.y-s.S.y)-4*s.h*(1-2*u),l=Math.hypot(vx,vy)||1;for(let i=0;i<2;i++)FX.parts.push({ty:'fire',x:s.x-vx/l*(30+M()*20),y:s.y-vy/l*(30+M()*20),vx:-vx/l*2+(M()-.5),vy:-vy/l*2+(M()-.5),s:18+M()*12,c:M()<.5?'#ff7a1f':'#ffb02e',life:.45});if(M()<.7)FX.parts.push({ty:'smoke',x:s.x-vx/l*(55+M()*25),y:s.y-vy/l*(55+M()*25),vx:(M()-.5)*.6,vy:-.4,s:14+M()*10,c:'#4a3c34',life:.9})}
       else if(++s.trail%2==0)FX.parts.push({ty:'smoke',x:s.x,y:s.y,vx:0,vy:0,s:6,c:'rgba(240,235,225,.8)',life:.5});
       if(u>=(s.kind==='meteor'?.84:.9)){s.done=1;const vx=(s.E.x-s.S.x)/s.T,vy=((s.E.y-s.S.y)-4*s.h*(1-2*u))/s.T;
         const R={ball:18,heavy:25,bomb:20,meteor:42}[s.kind],D={ball:.008,heavy:.012,bomb:.008,meteor:.02}[s.kind],boost=s.kind==='heavy'?1.2:1;
@@ -674,15 +674,16 @@ const SIEGE=(()=>{
       else{fire(kind,null,{x:900+rnd()*560,y:G-8});App.toast(tag,'Aucun bloc '+h.n+' · tir au hasard')}}
     return true;
   }
+  function calm(){for(const b of Composite.allBodies(world)){if(b.isStatic||b.isSleeping)continue;const k=b.plugin.k;if(!k||k.t==='ground'||k.gone)continue;if(b.speed>.25||Math.abs(b.angularVelocity)>.012)return false}return true}
   function step(){
     Engine.update(engine,STEP);g.t+=STEP/1000;updShots();
-    for(const b of g.balls){const k=b.plugin.k;k.life-=STEP/1000;if(k.life<=0||b.position.x>W+300||b.position.y>H+200){Composite.remove(world,b);k.gone=1;wakeAll(world)}}
+    for(const b of g.balls){const k=b.plugin.k;k.life-=STEP/1000;if(k.life<=0||b.position.x>W+300||b.position.y>H+200){Composite.remove(world,b);k.gone=1;const p=b.position,rr2=(k.R||20)+50;for(const o of Composite.allBodies(world))if(!o.isStatic&&o.isSleeping&&Math.abs(o.position.x-p.x)<rr2+40&&Math.abs(o.position.y-p.y)<rr2+40)Sleeping.set(o,false)}}
     g.balls=g.balls.filter(b=>!b.plugin.k.gone);
     const q=g.queue;g.queue=[];
     for(const it of q){if(it.kill)kill(it.kill);else if(it.ball){Composite.remove(world,it.ball);it.ball.plugin.k.gone=1;explode(it.ex,it.ey,it.big?210:150,it.big?28:20,it.big?170:115,it.big)}}
     for(const b of gobs())if(b.position.y>H+60||b.position.x<-80||b.position.x>W+80){b.plugin.k.hp=0;g.queue.push({kill:b})}
     for(const b of blocks())if(b.position.y>H+60||b.position.x>W+150)g.queue.push({kill:b});
-    const fr=Math.round(g.t*60);if(fr%15===0)sleepCheck(world);
+    const fr=Math.round(g.t*60);if(fr%15===0&&g.t-g.lastShot<9)sleepCheck(world);
     if(g.state==='play'){if(fr%20===0)ensureLabels();
       const al=gobs().length;
       if(al===0&&g.endT===null){g.endT=g.t+1.6;SFX.win()}
@@ -763,12 +764,12 @@ const SIEGE=(()=>{
     drawBg();const sx=(M()-.5)*FX.shake,sy=(M()-.5)*FX.shake;ctx.setTransform(view.s,0,0,view.s,view.ox+sx*view.s,view.oy+sy*view.s);
     drawCannon();
     for(const b of all()){const k=b.plugin.k;if(!k||k.t==='ground')continue;ctx.save();ctx.translate(b.position.x,b.position.y);ctx.rotate(b.angle);
-      if(k.t==='block')drawBlock(k);else if(k.t==='barrel')drawBarrel(k);else if(k.t==='gob')drawGob(b,k);else if(k.t==='ball'){ctx.globalAlpha=Math.min(1,k.life);sball(k.kind,k.R);ctx.globalAlpha=1}
+      if(k.t==='block')drawBlock(k);else if(k.t==='barrel')drawBarrel(k);else if(k.t==='gob')drawGob(b,k);else if(k.t==='ball'){ctx.globalAlpha=Math.min(1,k.life);if(k.meteor){const v=b.velocity,sp=Math.hypot(v.x,v.y),tg=sp>1.2?Math.atan2(v.y,v.x):Math.PI/2;if(k.ang==null)k.ang=tg;let d=tg-k.ang;d=Math.atan2(Math.sin(d),Math.cos(d));k.ang+=d*.2;ctx.rotate(-b.angle);sball(k.kind,k.R,k.ang)}else sball(k.kind,k.R);ctx.globalAlpha=1}
       if(k.fl>.05&&k.t!=='ball'){ctx.globalAlpha=k.fl*.6;ctx.fillStyle='#fff';const w=k.w||k.r*1.7,h=k.h||k.r*2.2;ctx.fillRect(-w/2,-h/2,w,h);ctx.globalAlpha=1}ctx.restore()}
     for(const l of g.labels){const b=l.body;if(b.plugin.k.dead)continue;const gk=b.plugin.k.t==='gob',x=b.position.x,y=b.position.y-(gk?b.plugin.k.r*2.1:0);
       if(l.pulse>.05){ctx.strokeStyle='rgba(255,176,32,'+l.pulse+')';ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y,27+l.pulse*10,0,7);ctx.stroke()}
       badge(x,y,l.num,b.plugin.k.t==='barrel'?'#ff8a3d':'#ffb020')}
-    for(const s of g.shots){if(s.x==null)continue;ctx.save();ctx.translate(s.x,s.y);sball(s.kind,{ball:18,heavy:25,bomb:20,meteor:42}[s.kind]);ctx.restore()}
+    for(const s of g.shots){if(s.x==null)continue;ctx.save();ctx.translate(s.x,s.y);sball(s.kind,{ball:18,heavy:25,bomb:20,meteor:42}[s.kind],Math.atan2((s.E.y-s.S.y)-4*s.h*(1-2*s.u),s.E.x-s.S.x));ctx.restore()}
     drawFx();
   }
   function card(c){if(!sok('bg_meadow')||!sok('affut')||!sok('gobelin'))return false;const x=c.getContext('2d'),w=c.width,h=c.height,sc=w/1600*1.25,gy=h*.93;
@@ -783,7 +784,7 @@ const SIEGE=(()=>{
     x.save();x.translate(w*.25,gy-ah*.62);x.rotate(-.35);x.drawImage(T,-tw*.28,-th/2,tw,th);x.restore();x.drawImage(A,w*.25-aw*.48,gy-ah+4,aw,ah);
     x.strokeStyle='rgba(255,255,255,.75)';x.setLineDash([6*u,7*u]);x.lineWidth=2.5*u;x.beginPath();x.moveTo(w*.25+tw*.65,gy-ah*.62-tw*.26);x.quadraticCurveTo(w*.48,h*.02,fx+30*u,gy-150*u);x.stroke();x.setLineDash([]);
     if(sok('boulet'))x.drawImage(SI.boulet,fx+18*u,gy-162*u,24*u,24*u);return true}
-  return {card,__dbg:{drawBg,drawCannon,drawBlock,drawBarrel,drawGob,TH,setG:o=>{g=o},getG:()=>g},U:['Fort','forts'],snap:()=>({engine,world,g}),load:st=>{engine=st.engine;world=st.world;g=st.g},idle:()=>g.endT===null&&!g.shots.length&&!g.queue.length&&g.t-g.lastShot>2.4,isDone:()=>g.state==='done',end:()=>{if(g.state!=='done')finish(gobs().length===0)},id:'siege',name:'Siège',LEVELS,start,dart,step,render,begin(){if(g.state!=='done')g.state='play'},
+  return {card,__dbg:{calm:()=>calm(),drawBg,drawCannon,drawBlock,drawBarrel,drawGob,TH,setG:o=>{g=o},getG:()=>g},U:['Fort','forts'],snap:()=>({engine,world,g}),load:st=>{engine=st.engine;world=st.world;g=st.g},idle:()=>g.endT===null&&!g.shots.length&&!g.queue.length&&g.t-g.lastShot>2.4&&(calm()||g.t-g.lastShot>9),isDone:()=>g.state==='done',end:()=>{if(g.state!=='done')finish(gobs().length===0)},id:'siege',name:'Siège',LEVELS,start,dart,step,render,begin(){if(g.state!=='done')g.state='play'},
     goal:L=>'Élimine tous les gobelins du fort',gen:genSiege,
     leds:()=>g?g.labels.map(l=>l.num):[],
     hud:()=>{const al=gobs().length;return{darts:g.darts,score:g.live,prog:(g.total-al)/g.total,goal:null,text:al?al+' gobelin'+(al>1?'s':'')+' sur '+g.total+' encore debout':'Tous les gobelins sont éliminés',done:al===0}},
