@@ -234,6 +234,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 @media (max-height:480px){.gcard .art{aspect-ratio:16/5.2}.sc-wrap{gap:18px}.rrow{padding:5px 16px 5px 22px}.rrow .nm,.rrow .p{font-size:16px}.band-in{padding-top:10px;padding-bottom:12px}.b-name{font-size:clamp(38px,8.5vw,72px)}.ph-band{margin-top:48px}}
 @media (orientation:portrait) and (max-width:700px){body.ingame #rot{display:block;position:fixed;bottom:16px;left:16px;right:16px;text-align:center;z-index:30;background:var(--s2);border-radius:12px;padding:10px;font-weight:600}}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+
+.gcard .ginfo{position:absolute;right:12px;top:12px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(11,13,17,.72);border:1.5px solid rgba(255,255,255,.35);color:#fff;font:800 18px/1 Georgia,serif;font-style:italic;backdrop-filter:blur(4px);z-index:2;transition:background .15s,transform .15s}
+.gcard .ginfo:active{transform:scale(.9);background:var(--c);color:#0b0d11}
+#rules{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(5,6,9,.72);backdrop-filter:blur(6px)}
+#rules.on{display:flex;animation:riseIn .25s var(--ease)}
+.ru-card{width:min(720px,100%);max-height:100%;overflow:auto;background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:20px 22px 22px;border-top:4px solid var(--c);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.ru-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+#ruTitle{font-size:28px;text-transform:uppercase;letter-spacing:-.03em;padding:4px 16px 6px}#ruTitle::before{background:var(--c)}
+#ruList{margin:0;padding:0;list-style:none;counter-reset:r;display:grid;gap:10px}
+#ruList li{counter-increment:r;position:relative;padding:10px 14px 10px 50px;background:rgba(255,255,255,.04);border-radius:12px;font-size:15px;line-height:1.45;animation:rowIn .35s var(--ease) both}
+#ruList li::before{content:counter(r);position:absolute;left:12px;top:9px;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--c);color:#0b0d11;font-weight:800;font-size:14px}
 </style>
 </head>
 <body>
@@ -263,24 +274,24 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   </div>
   <div class="games">
     <button class="gcard" data-play="siege" style="--c:#ffb020">
-      <span class="gart"><canvas class="art" id="art1" width="640" height="280"></canvas><span class="gtop"></span>
+      <span class="gart"><canvas class="art" id="art1" width="640" height="280"></canvas><span class="gtop"></span><span class="ginfo" role="button" aria-label="Règles">i</span>
       <span class="slab gtitle">Siège</span></span>
       <span class="gbody"><span class="gdesc">Vue de côté · vise les numéros des blocs · élimine les gobelins</span><span class="btn sm go">Jouer</span></span>
     </button>
     <button class="gcard" data-play="breche" style="--c:#ff5d73">
-      <span class="gart"><canvas class="art" id="art2" width="640" height="280"></canvas><span class="gtop"></span>
+      <span class="gart"><canvas class="art" id="art2" width="640" height="280"></canvas><span class="gtop"></span><span class="ginfo" role="button" aria-label="Règles">i</span>
       <span class="slab gtitle">Brèche</span></span>
       <span class="gbody"><span class="gdesc">Vue de face · chaque secteur frappe une zone du fort · atteins le % de destruction</span><span class="btn sm go">Jouer</span></span>
     </button>
     <button class="gcard" data-play="pirates" style="--c:#2dd4bf">
-      <span class="gart"><canvas class="art" id="art3" width="640" height="280"></canvas><span class="gtop"></span>
+      <span class="gart"><canvas class="art" id="art3" width="640" height="280"></canvas><span class="gtop"></span><span class="ginfo" role="button" aria-label="Règles">i</span>
       <span class="slab gtitle">Pirates</span></span>
-      <span class="gbody"><span class="gdesc">Coule les navires avant qu’ils forcent le port · épargne les marchands</span><span class="btn sm go">Jouer</span></span>
+      <span class="gbody"><span class="gdesc">Un navire à la fois, de plus en plus fort · coule-en le plus possible</span><span class="btn sm go">Jouer</span></span>
     </button>
     <button class="gcard" data-play="baseball" style="--c:#4da3ff">
-      <span class="gart"><canvas class="art" id="art4" width="640" height="280"></canvas><span class="gtop"></span>
+      <span class="gart"><canvas class="art" id="art4" width="640" height="280"></canvas><span class="gtop"></span><span class="ginfo" role="button" aria-label="Règles">i</span>
       <span class="slab gtitle">Baseball</span></span>
-      <span class="gbody"><span class="gdesc">Au bâton · frappe dans la zone annoncée · marque avant 3 retraits</span><span class="btn sm go">Jouer</span></span>
+      <span class="gbody"><span class="gdesc">Attaque contre défense · frappe là où personne ne garde</span><span class="btn sm go">Jouer</span></span>
     </button>
   </div>
   <div class="setup">
@@ -324,6 +335,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 </div></section>
 
 <!-- entre deux forts -->
+<div id="rules"><div class="ru-card"><div class="ru-head"><span class="slab" id="ruTitle"></span><button class="btn sm ghost" id="ruClose">Fermer</button></div><ol id="ruList"></ol></div></div>
 <div class="scene" id="mFort">
   <div class="sc-wrap">
     <div class="rows" id="fPrev"></div>
@@ -1164,22 +1176,25 @@ const BASEBALL=(()=>{
   const CPU={name:'Équipe adverse',color:'#8a2b2b'};
   let M_=null;
   function newMatch(players,len){
-    M_={n:players.length,players,len,inning:1,bi:0,phase:'def',runs:players.map(()=>0),hits:players.map(()=>0),guards:new Set(),runners:[],q:[],seq:null,ball:null,t:0,lastShot:-99,
+    M_={n:players.length,players,len,inning:1,k:0,phase:players.length>1?'def':'att',G:players.map(()=>new Set()),cpuDone:false,runs:players.map(()=>0),hits:players.map(()=>0),guards:new Set(),runners:[],q:[],seq:null,ball:null,t:0,lastShot:-99,
       pitch:0,swing:0,crowd:0,catchAt:null,th:TH[Math.floor(rnd()*3)],guardBy:null,
       crowdDots:Array.from({length:380},()=>({x:rnd()*2600-500,y:180+rnd()*130,c:pickR(rnd,['#ff5d73','#4da3ff','#ffb020','#f1f2f4','#3ecf8e','#b38cff']),p:rnd()*6}))};
   }
-  const batter=()=>M_.bi,defender=()=>M_.n===1?-1:(M_.bi+1)%M_.n;
+  // Ordre : chaque joueur place sa défense contre le suivant, puis chacun attaque. Jamais deux tours de suite pour le même joueur.
+  const batter=()=>M_.phase==='def'?(M_.k+1)%M_.n:M_.k,defender=()=>M_.n===1?-1:M_.phase==='def'?M_.k:(M_.k+M_.n-1)%M_.n;
   const pl=i=>i<0?CPU:M_.players[i];
   function turn(){
     const b=pl(batter()),tag='Manche '+M_.inning+' / '+M_.len;
-    if(M_.phase==='def'){if(M_.n===1)return {auto:true};const d=defender();return {p:d,title:pl(d).name,role:'Défense',tag,sub:'Place tes défenseurs sur les numéros que '+b.name+' va viser'}}
-    return {p:batter(),title:b.name,role:'Attaque',tag,sub:'Gardés : '+(M_.guards.size?[...M_.guards].sort((a,c)=>a-c).join(', '):'aucun')+' · vise ailleurs !'};
+    if(M_.phase==='def'){const d=defender();M_.G[batter()]=new Set();M_.guards=M_.G[batter()];M_.guardBy=d;return {p:d,title:pl(d).name,role:'Défense',tag,sub:'Contre '+b.name}}
+    if(M_.n===1&&!M_.cpuDone)return {auto:true};
+    M_.guards=M_.G[batter()];M_.guardBy=defender();
+    return {p:batter(),title:b.name,role:'Attaque',tag,sub:'Gardés : '+(M_.guards.size?[...M_.guards].sort((a,c)=>a-c).join(', '):'aucun')};
   }
   function guard(list,by){for(const n of list)if(n>=1&&n<=20)M_.guards.add(n);M_.guardBy=by}
   function autoTurn(){M_.guards=new Set();const cnt=Math.min(7,3+Math.floor((M_.inning-1)/2)),pop=[20,1,5,19,3,17,18,12,6,11,14,15];
-    while(M_.guards.size<cnt){M_.guards.add(rnd()<.65?pickR(rnd,pop):1+Math.floor(rnd()*20))}M_.guardBy=-1;M_.phase='att';M_.runners=[];
+    while(M_.guards.size<cnt){M_.guards.add(rnd()<.65?pickR(rnd,pop):1+Math.floor(rnd()*20))}M_.G[0]=M_.guards;M_.guardBy=-1;M_.cpuDone=true;M_.runners=[];
     App.toast('','La défense adverse garde '+[...M_.guards].sort((a,b)=>a-b).join(', '),2600)}
-  function beginTurn(){if(M_.phase==='def'){M_.guards=new Set();M_.guardBy=defender()}else M_.runners=[];M_.playing=true}
+  function beginTurn(){if(M_.phase==='def'){M_.guards=M_.G[batter()]=new Set();M_.guardBy=defender()}else{M_.guards=M_.G[batter()];M_.runners=[]}M_.playing=true}
   function nb(n,d){const i=ORDER.indexOf(n);return ORDER[(i+d+20)%20]}
   function dart(h){
     if(!M_||!M_.playing||h.btn)return false;M_.lastShot=M_.t;
@@ -1221,9 +1236,9 @@ const BASEBALL=(()=>{
   function idle(){return !M_.seq&&!M_.q.length&&!M_.ball&&M_.t-M_.lastShot>.8}
   function endTurn(){
     M_.playing=false;
-    if(M_.phase==='def'){M_.phase='att';return 'next'}
+    if(M_.phase==='def'){M_.k++;if(M_.k>=M_.n){M_.k=0;M_.phase='att'}return 'next'}
     const left=M_.runners.filter(r=>r.p<4).length;if(left)App.toast('',left+' coureur'+(left>1?'s':'')+' resté'+(left>1?'s':'')+' sur base',1800);
-    M_.runners=[];M_.bi++;if(M_.bi>=M_.n){M_.bi=0;M_.inning++}M_.phase='def';
+    M_.runners=[];M_.k++;if(M_.k>=M_.n){M_.k=0;M_.inning++;M_.phase=M_.n>1?'def':'att';M_.cpuDone=false}
     if(M_.inning>M_.len)return 'over';
     return 'next';
   }
@@ -1231,7 +1246,7 @@ const BASEBALL=(()=>{
   function scores(){return M_.runs.slice()}
   function results(){return M_.players.map((p,i)=>({i,v:M_.runs[i],score:M_.runs[i]*100+M_.hits[i],main:M_.runs[i]+' point'+(M_.runs[i]>1?'s':''),sub:M_.hits[i]+' coup'+(M_.hits[i]>1?'s':'')+' sûr'+(M_.hits[i]>1?'s':'')})).sort((a,b)=>b.score-a.score)}
   function hud(){return {title:'Manche '+M_.inning+'/'+M_.len+' · '+(M_.phase==='def'?'Défense':'Attaque'),
-    text:M_.phase==='def'?'Défenseurs : '+(M_.guards.size?[...M_.guards].sort((a,b)=>a-b).join(', '):'aucun'):'Gardés : '+[...M_.guards].sort((a,b)=>a-b).join(', '),prog:Math.min(1,(M_.inning-1+(M_.bi/M_.n))/M_.len)}}
+    text:M_.phase==='def'?'Défenseurs : '+(M_.guards.size?[...M_.guards].sort((a,b)=>a-b).join(', '):'aucun'):'Gardés : '+[...M_.guards].sort((a,b)=>a-b).join(', '),prog:Math.min(1,(M_.inning-1+(M_.phase==='att'?.5:0)+M_.k/M_.n/2)/M_.len)}}
   /* dessin */
   function person(x,y,col,sc=1,pose=0){ctx.save();ctx.translate(x,y);ctx.scale(sc,sc);ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(0,2,14,5,0,0,7);ctx.fill();
     ctx.fillStyle=col;rr(-9,-34,18,26,6);ctx.fill();ctx.fillStyle='#f0c9a0';ctx.beginPath();ctx.arc(0,-42,8,0,7);ctx.fill();ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,-45,8.5,Math.PI,0);ctx.fill();ctx.fillRect(0,-46,13,3);
@@ -1336,7 +1351,18 @@ $('homePlayers').onclick=e=>{const b=e.target.closest('.pk');if(!b)return;const 
   p.active=!p.active;savePlayers();renderHome()};
 $('segMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;App.mode=b.dataset.m;store.set('mode',App.mode);renderHome()};
 $('segForts').onclick=e=>{const b=e.target.closest('button');if(!b)return;App.forts=+b.dataset.n;store.set('forts',App.forts);renderHome()};
-document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{audio();newSession(b.dataset.play)});
+document.querySelectorAll('[data-play]').forEach(b=>b.onclick=e=>{if(e.target.closest('.ginfo'))return;audio();newSession(b.dataset.play)});
+const RULES={
+  siege:['Le fort est vu de côté. Chaque bloc porte un numéro : touche ce numéro sur la cible pour tirer dessus.','Double et triple frappent plus fort. Le bull envoie un boulet explosif. Les barils explosent et emportent tout autour.','Objectif : éliminer tous les gobelins avec 9 fléchettes (3 volées).','Fort réussi : 5 000 points + 1 000 par fléchette restante. Sinon, des points selon les dégâts.'],
+  breche:['Le fort est vu de face et la cible est posée dessus : chaque numéro vise une partie du fort, le centre de la cible vise le centre du fort.','Plus tu touches loin du centre, plus le tir part vers le bord du fort. Double et triple frappent plus fort, le bull explose au centre.','Objectif : atteindre le pourcentage de destruction demandé avec 9 fléchettes (3 volées).','Fort réussi : 5 000 points + 1 000 par fléchette restante.'],
+  pirates:['Un navire à la fois, chacun le sien. La cible est posée sur le navire.','Dégâts : simple 1, double 2, triple 3, bull 4, bull 50 : 6. Les deux points faibles (en rouge, allumés sur la cible) font double dégât.','Navire coulé : le suivant est plus gros. Pas coulé en 3 volées : il s’échappe et un autre arrive.','À plusieurs, chacun avance à son rythme. Le plus de navires coulés gagne (égalité : les dégâts).'],
+  baseball:['Défense : 3 fléchettes. Chaque numéro touché place un défenseur. Double ou triple : le numéro et ses deux voisins. Bull : des défenseurs au hasard.','Attaque : 3 fléchettes. Numéro libre : coup sûr, double (anneau double) ou triple (anneau triple). Bull : coup de circuit (+1 au 50). Numéro gardé : attrapé. Raté : retiré.','Chacun défend contre le joueur suivant, puis chacun attaque. Les numéros gardés s’allument sur la cible.','En solo, l’équipe adverse défend. Le plus de points gagne.']};
+document.querySelectorAll('.ginfo').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();audio();openRules(b.closest('[data-play]').dataset.play)});
+function openRules(id){const c=document.querySelector('[data-play="'+id+'"]').style.getPropertyValue('--c');const r=$('rules');r.style.setProperty('--c',c);
+  $('ruTitle').textContent=GNAME[id];$('ruList').innerHTML=RULES[id].map((t,i)=>'<li style="animation-delay:'+(i*60+80)+'ms">'+esc(t)+'</li>').join('');
+  r.classList.remove('on');void r.offsetWidth;r.classList.add('on');SFX.whoosh()}
+function closeRules(){$('rules').classList.remove('on')}
+$('ruClose').onclick=closeRules;$('rules').onclick=e=>{if(e.target.id==='rules')closeRules()};
 $('btBtn').onclick=bleConnect;$('hBle').onclick=()=>{if(!ble.ok)bleConnect()};
 
 /* --- section joueurs --- */
@@ -1437,7 +1463,7 @@ function showFortCard(){
     $('fOrder').innerHTML='<span>'+esc(App.mod.goal(L))+' avec 9 fléchettes.</span>';
   }else{
     $('fKicker').textContent=GNAME[S.game]+' · '+U1()+' '+(S.f+1)+' / '+S.levels.length;
-    $('fGoal').textContent=S.f===0&&S.lastFort==null?'Réussite : 5 000 + 1 000 par fléchette restante':'';
+    $('fGoal').textContent='';
     $('fName').textContent=L.name;
     const ord=[];for(let k=0;k<S.players.length;k++)ord.push((S.start+k)%S.players.length);
     $('fOrder').innerHTML='<span>'+esc(App.mod.goal(L))+'</span>'+(multi?ord.map((i,k)=>'<span class="pk'+(k===0?' on':'')+'" style="--c:'+S.players[i].color+'"><i class="dot"></i>'+esc(S.players[i].name)+'</span>').join(''):'');
@@ -1574,7 +1600,7 @@ function showDuelIntro(){
   $('fPrev').innerHTML='';$('fBand').style.setProperty('--c',{pirates:'#2dd4bf',baseball:'#4da3ff'}[S.game]||'#ffb020');
   $('fKicker').textContent=mod.name;$('fGoal').textContent=S.players.length>1?S.players.length+' joueurs':'Solo';
   $('fName').textContent=mod.name;
-  $('fOrder').innerHTML='<span style="display:block;max-width:620px;line-height:1.4;font-size:.92em">'+mod.rules.map(r=>esc(r)).join('<br>')+'</span>';
+  $('fOrder').innerHTML=S.players.length>1?S.players.map((p,k)=>'<span class="pk'+(k===0?' on':'')+'" style="--c:'+p.color+'"><i class="dot"></i>'+esc(p.name)+'</span>').join(''):'';
   const acts=$('fActs');acts.innerHTML='';
   const seg=document.createElement('span');seg.className='seg';seg.innerHTML=mod.lengths.map(l=>'<button data-v="'+l[1]+'" class="'+(l[1]===duelLen[S.game]?'on':'')+'">'+esc(l[0])+'</button>').join('');
   seg.onclick=e=>{const b=e.target.closest('button');if(!b)return;duelLen[S.game]=+b.dataset.v;store.set('len_'+S.game,duelLen[S.game]);for(const x of seg.children)x.classList.toggle('on',x===b);mod.newMatch(S.players,duelLen[S.game]);updHud(true)};
@@ -1683,6 +1709,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(50,now-last);la
     hudT+=dt;if(hudT>100){hudT=0;updHud()}
   }}catch(e){console.error(e)}}
 window.__back=()=>{
+  if($('rules').classList.contains('on')){closeRules();return 'ok'}
   if($('mPause').classList.contains('on')){App.paused=false;hideScene('mPause');return 'ok'}
   if(App.screen==='play'||App.screen==='settle'){$('hMenu').click();return 'ok'}
   if(App.screen==='player'){$('pdBack').click();return 'ok'}
