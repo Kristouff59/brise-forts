@@ -491,7 +491,7 @@ function chime(fs){if(!ac)return;const t0=ac.currentTime+.02;fs.forEach((f,i)=>{
   rumble(){play('rumble',.8)||O.rumble()},pop(){play('pop',.6)||O.pop()},win(){play('win',.75,1)||O.win()},lose(){play('lose',.75,1)||O.lose()},
   whoosh(){play('whoosh',.32)||O.whoosh()},tick(){play('tick',.55,1)||O.tick()},
   splash(){play(pv('splash',3),.85)||O.hit()},bat(){play('bat',.7,1)||O.hit()},glove(){play('glove',.8)||O.thud(6)},
-  cheer(v=1){play('cheer',.7*v,1)},turnDown(){chime([784,659.3,523.3])},turnUp(){chime([523.3,659.3,784])},groan(){play('groan',.45,1)},thunder(){play('thunder',.85)||O.boom(false)}})}
+  cheer(v=1){play('cheer',.7*v,1)},turnDown(){chime([784,659.3,523.3])},sign(){play('sign',.6,1)||O.whoosh()},turnUp(){chime([523.3,659.3,784])},groan(){play('groan',.45,1)},thunder(){play('thunder',.85)||O.boom(false)}})}
 
 /* ================= Granboard ================= */
 const UUID='442f1570-8a00-9a28-cbe1-e1d4212d53eb',CODES={};
@@ -1698,12 +1698,12 @@ function showFortCard(){
   const first=S.players[S.start];
   $('fBand').style.setProperty('--c',S.pendingRetry?'#ff5d73':'#ffb020');
   if(S.pendingRetry){
-    $('fKicker').textContent=U1()+' '+(S.f+1)+' / '+S.levels.length;$('fGoal').textContent=L.name;$('fName').textContent='Encore une fois ?';
+    $('fKicker').textContent=U1()+' '+(S.f+1)+' / '+S.levels.length;$('fGoal').textContent=first.name;$('fName').textContent='Encore une fois ?';
     $('fOrder').innerHTML='<span>'+esc(App.mod.goal(L))+' avec 9 fléchettes.</span>';
   }else{
     $('fKicker').textContent=GNAME[S.game]+' · '+U1()+' '+(S.f+1)+' / '+S.levels.length;
-    $('fGoal').textContent='';
-    $('fName').textContent=L.name;
+    $('fGoal').textContent=multi?'Premier à jouer':'À toi de jouer';
+    $('fName').textContent=first.name;
     const ord=[];for(let k=0;k<S.players.length;k++)ord.push((S.start+k)%S.players.length);
     $('fOrder').innerHTML='<span>'+esc(App.mod.goal(L))+'</span>'+(multi?ord.map((i,k)=>'<span class="pk'+(k===0?' on':'')+'" style="--c:'+S.players[i].color+'"><i class="dot"></i>'+esc(S.players[i].name)+'</span>').join(''):'');
   }
@@ -1711,7 +1711,7 @@ function showFortCard(){
   if(S.pendingRetry){addBtn(acts,U1()==='Fort'?'Fort suivant':U1()+' suivante',skipFort,'ghost');addBtn(acts,'Réessayer',retryFort,'pri');App.fortDefault=retryFort}
   else{addBtn(acts,S.f===0&&S.lastFort==null?'Commencer':U1()==='Fort'?'Lancer le fort':'Lancer la '+U1().toLowerCase(),beginVolley,'pri');App.fortDefault=beginVolley}
   const fh=ble.ok?'Bouton de la cible':(multi?'Premier : '+first.name:'');$('fHint').textContent=fh;$('fHint').parentNode.style.display=fh?'':'none';
-  hideBand();const sc=$('mFort');sc.classList.remove('on','out');void sc.offsetWidth;sc.classList.add('on');updHud(true);drawTB();SFX.whoosh();
+  hideBand();const sc=$('mFort');sc.classList.remove('on','out');void sc.offsetWidth;sc.classList.add('on');updHud(true);drawTB();SFX.sign();
 }
 function retryFort(){App.S.pendingRetry=false;setupFort();beginVolley()}
 function skipFort(){const S=App.S;S.pendingRetry=false;if(S.f>=S.levels.length-1)return finalScreen();S.f++;setupFort();S.lastFort=null;showFortCard()}
@@ -1749,9 +1749,9 @@ function showHand(){
   const S=App.S,p=S.players[S.cur],h=App.mod.hud(),multi=S.players.length>1,v=S.vol[S.cur]+1;
   App.screen='hand';App.shownAt=clock;LED.clear();
   const bd=$('band');bd.style.setProperty('--c',p.color);bd.classList.remove('out','on');void bd.offsetWidth;bd.classList.add('on');
-  $('bMeta').textContent=U1()+' '+(S.f+1)+'/'+S.levels.length+' · '+S.levels[S.f].name;
+  $('bMeta').textContent=U1()+' '+(S.f+1)+'/'+S.levels.length;
   $('bVol').textContent='Volée '+v+' / 3';
-  $('bName').textContent=multi?p.name:'Volée '+v;
+  $('bName').textContent=p.name;
   $('bSub').textContent=h.text;
   const lv=S.lastVol;
   if(lv&&multi){const lp=S.players[lv.p],r=S.res[lv.p][S.f];$('bPrev').textContent=lp.name+' '+(lv.gain>0?'+'+fmt(lv.gain):'+0')+(r&&r.won?' · fort rasé':'')}
@@ -1853,7 +1853,7 @@ function showDuelIntro(){
   seg.onclick=e=>{const b=e.target.closest('button');if(!b)return;duelLen[S.game]=+b.dataset.v;store.set('len_'+S.game,duelLen[S.game]);for(const x of seg.children)x.classList.toggle('on',x===b);mod.newMatch(S.players,duelLen[S.game]);updHud(true)};
   acts.appendChild(seg);addBtn(acts,'Commencer',startDuel,'pri');App.fortDefault=startDuel;
   $('fHint').textContent=ble.ok?'Bouton de la cible':'';$('fHint').parentNode.style.display=ble.ok?'':'none';
-  hideBand();const sc=$('mFort');sc.classList.remove('on','out');void sc.offsetWidth;sc.classList.add('on');updHud(true);SFX.whoosh();
+  hideBand();const sc=$('mFort');sc.classList.remove('on','out');void sc.offsetWidth;sc.classList.add('on');updHud(true);SFX.sign();
 }
 function startDuel(){const S=App.S;S.len=duelLen[S.game];hideScene('mFort');announce(duelBand,beginDuelTurn)}
 function duelBand(){
@@ -1862,7 +1862,7 @@ function duelBand(){
   S.cur=t.p;const p=S.players[t.p];App.screen='hand';App.shownAt=clock;LED.clear();
   const bd=$('band');bd.style.setProperty('--c',p.color);bd.classList.remove('out','on');void bd.offsetWidth;bd.classList.add('on');
   $('bVol').textContent=t.role?t.role:t.tag;$('bMeta').textContent=t.role?t.tag:mod.name;
-  $('bName').textContent=S.players.length>1||t.role?t.title:mod.name;$('bSub').textContent=t.sub;
+  $('bName').textContent=p.name;$('bSub').textContent=t.sub;
   const sc=mod.scores();$('bPrev').textContent='';
   $('bStrip').innerHTML=S.players.length>1?S.players.map((x,i)=>dchip(i,i===t.p?'cur':'')).join(''):'';
   $('bHint').textContent='Prépare-toi…';updHud(true);drawTB();
