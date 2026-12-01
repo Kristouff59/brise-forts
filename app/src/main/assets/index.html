@@ -1547,14 +1547,17 @@ const BASEBALL=(()=>{
    JEU 5 — SLALOM : chaque fléchette fait passer une porte, le meilleur temps gagne
    ================================================================ */
 const SLALOM=(()=>{
-  const NG=12,D=60,F=420,HZ=300,CAMH=26,RIGHT=ORDER.slice(1,10),LEFT=ORDER.slice(11,20);
+  const NG=12,D=34,F=420,HZ=300,CAMH=26,ZS=22,GX=11,RIGHT=ORDER.slice(1,10),LEFT=ORDER.slice(11,20);
   let M_=null;
   const fmtT=t=>t.toFixed(2).replace('.',',');
-  function course(){const g=[];let last=0;for(let i=0;i<NG;i++){const side=i%2?1:-1,pool=side>0?RIGHT:LEFT;let n;do n=pickR(rnd,pool);while(n===last);last=n;g.push({n,side,x:side*95,z:(i+1)*D,res:null})}return g}
-  function newRun(p){p.gates=course();p.g=0;p.time=0;p.camZ=p.gates[0].z-D*.8;p.sx=0;p.cx=0}
+  function course(){const g=[];let last=0;for(let i=0;i<NG;i++){const side=i%2?1:-1,pool=side>0?RIGHT:LEFT;let n;do n=pickR(rnd,pool);while(n===last);last=n;g.push({n,side,x:side*GX,z:(i+1)*D,res:null})}return g}
+  function newRun(p){p.gates=course();p.g=0;p.time=0;p.camZ=p.gates[0].z-D/2-ZS;p.cx=0}
+  function passX(g){const r=g.res||'ok';return r==='miss'?g.x+g.side*5:r==='close'?g.x-g.side*1.3:g.x-g.side*3.6}
+  function pathX(p,z){const pts=[[0,0]];for(const g of p.gates){pts.push([g.z-D/2,0]);pts.push([g.z,passX(g)])}const L=p.gates[NG-1];pts.push([L.z+D/2,0],[L.z+D*3,0]);
+    if(z<=0)return 0;for(let i=1;i<pts.length;i++){if(z<=pts[i][0]){const a=pts[i-1],b=pts[i],u=(z-a[0])/(b[0]-a[0]),e=(1-Math.cos(u*Math.PI))/2;return lerp(a[1],b[1],e)}}return 0}
   function newMatch(players,len){
     M_={n:players.length,players,len,cur:0,anim:[],t:0,lastShot:-99,phase:'wait',snow:Array.from({length:120},()=>({x:rnd()*1800-100,y:rnd()*900,s:1+rnd()*2.5,v:.5+rnd()})),
-      trees:Array.from({length:60},(_,i)=>({z:i*28+10,side:i%2?1:-1,off:180+rnd()*260,s:.8+rnd()*.6})),
+      trees:Array.from({length:90},(_,i)=>({z:i*12+5,side:i%2?1:-1,off:180+rnd()*260,s:.8+rnd()*.6})),
       ps:players.map(()=>({run:0,times:[],darts:0,perf:0,miss:0}))};
     M_.ps.forEach(newRun);
   }
@@ -1579,21 +1582,19 @@ const SLALOM=(()=>{
     const dt=STEP/1000;M_.t+=dt;const p=P();
     for(const s of M_.snow){s.y+=s.v*1.6;s.x+=Math.sin(M_.t+s.y*.01)*.3;if(s.y>900){s.y=-10;s.x=rnd()*1800-100}}
     const a=M_.anim[0];
-    if(a){if(a.z0==null){a.z0=p.camZ;a.x0=p.sx;a.time0=p.time}
+    if(a){if(a.z0==null){a.z0=p.camZ;a.time0=p.time}
       a.t+=dt;const u=Math.min(1,a.t/a.T),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
-      const tz=a.gt.z+D*.2;p.camZ=lerp(a.z0,tz,e);
-      const tx=a.res==='miss'?a.gt.x*1.9:a.res==='close'?a.gt.x*.35:a.gt.x*.55;p.sx=lerp(a.x0,tx,Math.sin(Math.min(1,u*1.15)*Math.PI/2));
+      p.camZ=lerp(a.z0,a.gt.z+D/2-ZS,e);
       p.time=a.time0+a.dt*e;
-      if(u>.2&&u<.85&&M()<.9){for(let i=0;i<3;i++)FX.parts.push({ty:'spark',x:800+(p.sx-p.cx)*2.2+(M()-.5)*30,y:800,vx:-(a.gt.x>0?1:-1)*(2+M()*5),vy:-1-M()*4,s:2+M()*4,c:'#ffffff',life:.6})}
+      const z=p.camZ+ZS,sl=(pathX(p,z+1)-pathX(p,z-1))/2,q=proj(pathX(p,z),z);
+      if(q&&Math.abs(sl)>.08&&M()<.95){for(let i=0;i<4;i++)FX.parts.push({ty:'spark',x:q.x+(M()-.5)*24,y:q.y+4,vx:-Math.sign(sl)*(2+M()*6),vy:-1-M()*4,s:2+M()*4,c:'#ffffff',life:.6})}
       if(!a.done&&u>.78){a.done=1;
         if(a.res==='miss'){FX.texts.push({x:800,y:420,t:'+2 s',life:1.3,big:true});SFX.thud(3)}
         else if(a.res==='perfect'){FX.texts.push({x:800,y:420,t:'PARFAIT',life:1.1,big:true});SFX.tick()}
         else SFX.whoosh()}
       if(u>=1){M_.anim.shift();p.time=a.time0+a.dt;
-        const nx=p.gates[p.g];if(nx){M_.wz=p.camZ;M_.wT=0}
-        if(a.gt===p.gates[NG-1]){p.times.push(p.time);M_.finish={t:0,time:p.time};SFX.cheer(.6)}}}
-    else{const nx=p.gates[p.g];if(nx){const tz=nx.z-D*.8;p.camZ+=(tz-p.camZ)*Math.min(1,dt*3)}}
-    p.cx+=(p.sx*.55-p.cx)*Math.min(1,dt*4);
+                if(a.gt===p.gates[NG-1]){p.times.push(p.time);M_.finish={t:0,time:p.time};SFX.cheer(.6)}}}
+    p.cx+=(pathX(p,p.camZ+ZS)*.5-p.cx)*Math.min(1,dt*5);
     if(M_.finish){M_.finish.t+=dt}
   }
   function idle(){return !M_.anim.length&&M_.t-M_.lastShot>.6&&(!M_.finish||M_.finish.t>1.6)}
@@ -1611,9 +1612,9 @@ const SLALOM=(()=>{
   function proj(x,z,y=0){const p=P(),d=z-p.camZ;if(d<2)return null;const s=F/d;return {x:800+(x-p.cx)*s,y:HZ+(CAMH-y)*s*1.15,s}}
   function tree(x,y,s){ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='#3a2414';ctx.fillRect(-4,-14,8,14);
     for(let k=0;k<3;k++){const w=40-k*10,yy=-14-k*22;ctx.fillStyle=k%2?'#1f5a3a':'#18492f';ctx.beginPath();ctx.moveTo(-w,yy);ctx.lineTo(w,yy);ctx.lineTo(0,yy-34);ctx.fill();ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(-w*.5,yy-17);ctx.lineTo(w*.5,yy-17);ctx.lineTo(0,yy-34);ctx.fill()}ctx.restore()}
-  function gate(g,cur){const a=proj(g.x,g.z);if(!a)return;const s=a.s,pole=60*s,col=g.side>0?'#e23b3b':'#2f6fe0',px=a.x+g.side*0*s;
+  function gate(g,cur){const a=proj(g.x,g.z);if(!a)return;const s=a.s/6.5,pole=70*s,col=g.side>0?'#e23b3b':'#2f6fe0',px=a.x+g.side*0*s;
     ctx.fillStyle='rgba(60,80,110,.25)';ctx.beginPath();ctx.ellipse(px,a.y,10*s,3*s,0,0,7);ctx.fill();
-    for(const dx of [-16,16]){ctx.strokeStyle=col;ctx.lineWidth=Math.max(1.5,3.2*s);ctx.beginPath();ctx.moveTo(px+dx*s,a.y);ctx.lineTo(px+dx*s,a.y-pole);ctx.stroke()}
+    for(const dx of [-16,16]){ctx.strokeStyle=col;ctx.lineWidth=Math.max(1.5,4*s);ctx.beginPath();ctx.moveTo(px+dx*s,a.y);ctx.lineTo(px+dx*s,a.y-pole);ctx.stroke()}
     const bw=34*s,bh=24*s;ctx.fillStyle=col;ctx.fillRect(px-bw/2-2*s,a.y-pole,bw+4*s,bh);ctx.fillStyle='#fff';ctx.font='900 '+Math.max(8,17*s)+'px Inter,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(g.n,px,a.y-pole+bh/2+1);
     if(cur&&!g.res){ctx.strokeStyle='rgba(255,255,255,'+(.5+.4*Math.sin(clock*5))+')';ctx.lineWidth=2;ctx.strokeRect(px-bw/2-6*s,a.y-pole-4*s,bw+12*s,bh+8*s)}
     if(g.res==='miss'){ctx.strokeStyle='#ff3b3b';ctx.lineWidth=3*s;ctx.beginPath();ctx.moveTo(px-14*s,a.y-pole-6*s);ctx.lineTo(px+14*s,a.y-pole+bh+6*s);ctx.moveTo(px+14*s,a.y-pole-6*s);ctx.lineTo(px-14*s,a.y-pole+bh+6*s);ctx.stroke()}}
@@ -1637,15 +1638,15 @@ const SLALOM=(()=>{
     mt(0,190,'#7d93b5','rgba(255,255,255,.9)');mt(900,120,'#5d7698','rgba(255,255,255,.85)');
     ctx.fillStyle='#f4f8fc';ctx.fillRect(vx0-100,HZ,vw+200,H-HZ+400);
     // traces de ski
-    ctx.strokeStyle='rgba(150,175,205,.35)';ctx.lineWidth=2;for(const o of [-12,12]){ctx.beginPath();let st=0;for(let z=p.camZ+3;z<p.camZ+420;z+=6){const xx=Math.sin(z/D*Math.PI)*60+o,q=proj(xx,z);if(!q)continue;st++?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)}ctx.stroke()}
+    ctx.strokeStyle='rgba(150,175,205,.35)';ctx.lineWidth=2;for(const o of [-12,12]){ctx.beginPath();let st=0;for(let z=p.camZ+ZS;z<p.camZ+420;z+=3){const xx=pathX(p,z)+o/12,q=proj(xx,z);if(!q)continue;st++?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)}ctx.stroke()}
     // arbres et portes du fond vers l'avant
-    const items=[];for(const t of M_.trees){let z=t.z;const span=60*28;z=p.camZ+((z-p.camZ)%span+span)%span;items.push({z,f:()=>{const q=proj(t.side*t.off,z);if(q&&q.s<8)tree(q.x,q.y,q.s*t.s*1.4)}})}
-    p.gates.forEach((g,i)=>{if(g.z>p.camZ+2&&g.z<p.camZ+900)items.push({z:g.z,f:()=>gate(g,i===p.g)})});
+    const items=[];for(const t of M_.trees){let z=t.z;const span=90*12;z=p.camZ+((z-p.camZ)%span+span)%span;items.push({z,f:()=>{const q=proj(t.side*t.off/11,z);if(q&&q.s<40)tree(q.x,q.y,q.s*t.s*.09)}})}
+    p.gates.forEach((g,i)=>{if(g.z>p.camZ+2&&g.z<p.camZ+500)items.push({z:g.z,f:()=>gate(g,i===p.g)})});
     items.sort((a,b)=>b.z-a.z).forEach(it=>it.f());
     // ligne d'arrivée
-    const fz=p.gates[NG-1].z+D*.9,fq=proj(0,fz);if(fq){const w=260*fq.s;ctx.fillStyle='#e23b3b';ctx.fillRect(fq.x-w,fq.y-110*fq.s,w*2,22*fq.s);ctx.fillStyle='#fff';ctx.font='900 '+Math.max(8,16*fq.s)+'px Inter,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('ARRIVÉE',fq.x,fq.y-99*fq.s);ctx.fillStyle='#333';ctx.fillRect(fq.x-w-3,fq.y-110*fq.s,4,110*fq.s);ctx.fillRect(fq.x+w-1,fq.y-110*fq.s,4,110*fq.s)}
-    const a=M_.anim[0],lean=a?(a.gt.x>0?1:-1)*Math.sin(Math.min(1,a.t/a.T)*Math.PI)*.28:Math.sin(clock*1.3)*.03;
-    skier(800+(p.sx-p.cx)*2.2,810,M_.players[M_.cur].color,lean);
+    const fz=p.gates[NG-1].z+D*.9,fq0=proj(0,fz);if(fq0){const fq={x:fq0.x,y:fq0.y,s:fq0.s/6.5},w=260*fq.s;ctx.fillStyle='#e23b3b';ctx.fillRect(fq.x-w,fq.y-110*fq.s,w*2,22*fq.s);ctx.fillStyle='#fff';ctx.font='900 '+Math.max(8,16*fq.s)+'px Inter,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('ARRIVÉE',fq.x,fq.y-99*fq.s);ctx.fillStyle='#333';ctx.fillRect(fq.x-w-3,fq.y-110*fq.s,4,110*fq.s);ctx.fillRect(fq.x+w-1,fq.y-110*fq.s,4,110*fq.s)}
+    const zs=p.camZ+ZS,sl=(pathX(p,zs+1)-pathX(p,zs-1))/2,sq=proj(pathX(p,zs),zs);
+    skier(sq?sq.x:800,sq?sq.y+8:810,M_.players[M_.cur].color,Math.max(-.5,Math.min(.5,sl*.9))+Math.sin(clock*1.3)*.02);
     ctx.fillStyle='rgba(255,255,255,.9)';for(const s of M_.snow)ctx.fillRect(vx0+s.x,s.y,s.s,s.s);
     drawFx();
     // chrono
