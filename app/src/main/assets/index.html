@@ -1826,11 +1826,17 @@ const DOIGTS=(()=>{
     if(okI(DI.band))for(const b of h.band){X.save();if(b.fi>=0)fingerTf(X,G.fs[b.fi],b.fi);X.translate(b.x,b.y);X.rotate(b.r);const w=120,hh=120*DI.band.naturalHeight/DI.band.naturalWidth;X.drawImage(DI.band,-w/2,-hh/2,w,hh);X.restore()}
     X.restore()}
   // fléchette : arrive (grossie), se plante puis vibre autour de la pointe
-  function drawDart(X,d){const im=tinted('dart0',d.c,(x,y)=>y<(DM.dartFlightY||98)),tp=DM.dartTip||[0,0];if(!im)return;
-    const fl=Math.max(0,1-d.t/.13),s=(1+fl*1.8)*.38,wob=d.t<.13?0:Math.exp(-(d.t-.13)*6)*Math.sin((d.t-.13)*42)*.16;
-    X.save();X.translate(d.x+fl*90,d.y+fl*70);X.rotate(wob);X.scale(s,s);
-    if(!fl){X.globalAlpha=.32;X.filter='brightness(0) blur(2px)';X.drawImage(im,-tp[0]+26,-tp[1]+30);X.filter='none';X.globalAlpha=1;X.fillStyle='rgba(0,0,0,.6)';X.beginPath();X.ellipse(0,0,7,4,0,0,7);X.fill()}
-    X.globalAlpha=fl?1-fl*.4:1;X.drawImage(im,-tp[0],-tp[1]);X.globalAlpha=1;X.restore()}
+  // fléchette : vol (grossie, 3 positions), impact, puis vibration en alternant 2 images ; angle et sens propres à chaque fléchette
+  function drawDart(X,d){if(d.mir===undefined){d.mir=M()<.5?-1:1;d.ang=(M()-.5)*.7;d.sz=.56+M()*.08}
+    const FY=DM.dartFlightY||98,tp=DM.dartTip||[0,0],t=d.t,FL=.15;
+    let im0=tinted('dart0',d.c,(x,y)=>y<FY),im2=tinted('dart2',d.c,(x,y)=>y<FY);if(!im0)return;if(!im2)im2=im0;
+    let s=d.sz,ox=0,oy=0,rot=d.ang,im=im0,al=1;
+    if(t<FL){const k=Math.min(2,Math.floor(t/FL*3)),u=[1,.55,.2][k];s*=1+u*1.6;ox=u*120*d.mir;oy=u*110;al=.75+.25*(1-u)}
+    else{const w=t-FL,amp=Math.exp(-w*5);if(amp>.06){const ph=Math.floor(w/.05);im=ph%2?im2:im0;rot+=(ph%2?-1:1)*.13*amp}}
+    X.save();X.translate(d.x+ox,d.y+oy);X.rotate(rot);X.scale(s*d.mir,s);
+    if(t>=FL){X.globalAlpha=.32;X.filter='brightness(0) blur(2px)';X.drawImage(im,-tp[0]+22,-tp[1]+26);X.filter='none';X.globalAlpha=1;X.fillStyle='rgba(0,0,0,.65)';X.beginPath();X.ellipse(0,0,8,5,0,0,7);X.fill()}
+    else{X.globalAlpha=.25;X.drawImage(im,-tp[0]+30,-tp[1]+30);}
+    X.globalAlpha=al;X.drawImage(im,-tp[0],-tp[1]);X.globalAlpha=1;X.restore()}
   // fond : le trou noir du meuble (centre 514,261 ; rayon 126) est calé sur la cible
   function drawBg(X,x0,y0,w,h){X.fillStyle='#120a06';X.fillRect(x0,y0,w,h);const im=DI.bg;if(!okI(im))return null;
     const sc=(R*1.18+4)/126,bx=CX-514.5*sc,by=CY-261*sc;X.drawImage(im,bx,by,im.naturalWidth*sc,im.naturalHeight*sc);return {bx,by,sc,x0,y0,w,h}}
