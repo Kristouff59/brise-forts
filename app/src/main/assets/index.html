@@ -1561,6 +1561,8 @@ const SLALOM=(()=>{
   // position d'un concurrent sur la piste à un instant de course donné (ses temps réels, puis son rythme moyen)
   function zAt(q,t){let T=0,z=q.gates[0].z-D/2,k=0;for(const g of q.gates){if(!g.res)break;const T2=T+g.dt;if(t<=T2)return lerp(z,g.z,(t-T)/g.dt);T=T2;z=g.z;k++}
     const avg=k?T/k:1.5,end=q.gates[NG-1].z+D/2;if(k>=NG)return Math.min(end,z+(t-T)/avg*D*.5);return Math.min(end,z+(t-T)/avg*D)}
+  // écart d'un concurrent par rapport au joueur : différence de chrono au même nombre de portes passées
+  function gap(p,q){const kp=p.gates.filter(g=>g.res).length,kq=q.gates.filter(g=>g.res).length,k=Math.min(kp,kq);let tp=0,tq=0;for(let i=0;i<k;i++){tp+=p.gates[i].dt;tq+=q.gates[i].dt}return Math.max(-400,Math.min(400,(tp-tq)*D/1.5))}
   function newRun(p){p.gates=courseFor(p.run).map(g=>({n:g.n,side:g.side,x:g.x,z:g.z,res:null}));p.g=0;p.time=0;p.camZ=p.gates[0].z-D/2-ZS;p.cx=0;p.v=0}
   function passX(g){const r=g.res||'ok';const o=g.side;if(r==='miss')return g.touch?g.x+o*(HW+1.2):g.x-o*(HW+8);if(r==='close')return g.x+o*(HW+12);return g.x+o*(HW+(r==='perfect'?4.2:r==='good'?5:5.8))}
   function pathX(p,z){const pts=[[0,0]];for(const g of p.gates){pts.push([g.z-D/2,0]);pts.push([g.z,passX(g)])}const L=p.gates[NG-1];pts.push([L.z+D/2,0],[L.z+D*3,0]);
@@ -1573,7 +1575,7 @@ const SLALOM=(()=>{
   }
   const P=()=>M_.ps[M_.cur];
   function turn(){const p=P();return {p:M_.cur,title:M_.players[M_.cur].name,tag:'Manche '+(p.run+1)+' / '+M_.len,sub:''}}
-  function beginTurn(){M_.phase='play'}
+  function beginTurn(){M_.phase='play';M_.dz={};M_.ov={}}
   function nb(a,b){const i=ORDER.indexOf(a),j=ORDER.indexOf(b);return (i-j+20)%20===1||(j-i+20)%20===1}
   function dart(h){
     if(!M_||M_.phase!=='play'||h.btn)return false;const p=P();if(p.g>=NG)return false;
@@ -1606,7 +1608,7 @@ const SLALOM=(()=>{
     const sl=(pathX(p,z+1)-pathX(p,z-1))/2,q=proj(pathX(p,z),z);
     if(q&&Math.abs(sl)>.12&&p.v>8&&M()<.8){for(let i=0;i<3;i++)FX.parts.push({ty:'spark',x:q.x+(M()-.5)*24,y:q.y+4,vx:-Math.sign(sl)*(2+M()*5),vy:-1-M()*3.5,s:2+M()*3.5,c:'#ffffff',life:.55})}
     p.cx+=(pathX(p,z)*.3-p.cx)*Math.min(1,dt*3);
-    M_.ps.forEach((q,j)=>{if(j===M_.cur||q.run!==p.run)return;const mz=zAt(p,p.time),qz=zAt(q,p.time),key=M_.cur+'>'+j+'>'+p.run,ahead=mz>qz+1;M_.ov=M_.ov||{};
+    M_.dz=M_.dz||{};M_.ps.forEach((q,j)=>{if(j===M_.cur||q.run!==p.run)return;const tg=gap(p,q);if(M_.dz[j]==null)M_.dz[j]=tg;const mx=Math.abs(p.v||0)*dt*.6;M_.dz[j]+=Math.max(-mx,Math.min(mx,tg-M_.dz[j]));const key=M_.cur+'>'+j+'>'+p.run,ahead=M_.dz[j]<-1;M_.ov=M_.ov||{};
       if(M_.ov[key]===false&&ahead){FX.texts.push({x:800,y:360,t:'Dépasse '+M_.players[j].name+' !',life:1.4,big:true});SFX.whoosh();}
       if(M_.ov[key]===true&&!ahead&&z<qz-1){}M_.ov[key]=ahead});
     if(M_.finish){M_.finish.t+=dt}
@@ -1666,7 +1668,7 @@ const SLALOM=(()=>{
     // arbres et portes du fond vers l'avant
     const items=[];for(const t of M_.trees){let z=t.z;const span=60*28;z=p.camZ+((z-p.camZ)%span+span)%span;items.push({z,f:()=>{const q=proj(t.side*t.off,z);if(q&&q.s<8)tree(q.x,q.y,q.s*t.s*1.4,t.v)}})}
     p.gates.forEach((g,i)=>{if(g.z>p.camZ+2&&g.z<p.camZ+900)items.push({z:g.z,f:()=>gate(g,i===p.g)})});
-    M_.ps.forEach((q,j)=>{if(j===M_.cur||q.run!==p.run||q.run>=M_.len)return;const qz=zAt(q,p.time)+(p.camZ+ZS-zAt(p,p.time));if(qz<=p.camZ+3||qz>p.camZ+900)return;
+    M_.ps.forEach((q,j)=>{if(j===M_.cur||q.run!==p.run||q.run>=M_.len)return;M_.dz=M_.dz||{};if(M_.dz[j]==null)M_.dz[j]=gap(p,q);const qz=p.camZ+ZS+M_.dz[j];if(qz<=p.camZ+3||qz>p.camZ+900)return;
       const lane=((j-M_.cur+M_.n)%M_.n%2?1:-1)*(10+Math.floor(((j-M_.cur+M_.n)%M_.n-1)/2)*7)*Math.max(0,1-Math.abs(qz-(p.camZ+ZS))/45);items.push({z:qz,f:()=>{const a=proj(pathX(q,qz)+lane,qz);if(!a)return;const sc=a.s/(F/ZS),sl=(pathX(q,qz+1)-pathX(q,qz-1))/2;
         skier(a.x,a.y+8*sc,M_.players[j].color,Math.max(-.3,Math.min(.3,sl))+Math.sin(clock*1.1+j)*.04,sc);
         if(sc<.22)return;const nm=M_.players[j].name,fs=Math.max(11,22*Math.min(1.1,sc*1.4));ctx.font='800 '+fs+'px Inter,system-ui,sans-serif';const tw=ctx.measureText(nm).width+fs;
@@ -1679,7 +1681,7 @@ const SLALOM=(()=>{
     ctx.fillStyle='rgba(255,255,255,.9)';for(const s of M_.snow)ctx.fillRect(vx0+s.x,s.y,s.s,s.s);
     drawFx();
     // chrono et place
-    if(M_.n>1){const same=M_.ps.filter(q=>q.run===p.run);const mz=zAt(p,p.time),rk=1+same.filter(q=>q!==p&&zAt(q,p.time)>mz+.5).length;ctx.fillStyle='rgba(11,13,17,.78)';rr(vx0+vw-250,146,230,40,12);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 20px Inter,system-ui,sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText((rk===1?'1er':rk+'e')+' / '+same.length,vx0+vw-38,167);ctx.textAlign='left';ctx.fillStyle='#9aa3ae';ctx.font='700 14px Inter,system-ui,sans-serif';ctx.fillText('PLACE',vx0+vw-236,167)}
+    if(M_.n>1){const same=M_.ps.filter(q=>q.run===p.run);const rk=1+same.filter(q=>q!==p&&gap(p,q)>.5).length;ctx.fillStyle='rgba(11,13,17,.78)';rr(vx0+vw-250,146,230,40,12);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 20px Inter,system-ui,sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText((rk===1?'1er':rk+'e')+' / '+same.length,vx0+vw-38,167);ctx.textAlign='left';ctx.fillStyle='#9aa3ae';ctx.font='700 14px Inter,system-ui,sans-serif';ctx.fillText('PLACE',vx0+vw-236,167)}
     ctx.fillStyle='rgba(11,13,17,.78)';rr(vx0+vw-250,74,230,64,14);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 34px Inter,system-ui,sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(fmtT(p.time),vx0+vw-58,106);ctx.font='700 16px Inter,system-ui,sans-serif';ctx.fillStyle='#9aa3ae';ctx.fillText('s',vx0+vw-38,110);
     if(M_.finish){const k=Math.min(1,M_.finish.t*3);ctx.globalAlpha=k;ctx.fillStyle='rgba(11,13,17,.8)';rr(800-200,380,400,90,18);ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='900 44px Inter,system-ui,sans-serif';ctx.fillText(fmtT(M_.finish.time)+' s',800,428);ctx.globalAlpha=1}
   }
