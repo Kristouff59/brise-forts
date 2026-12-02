@@ -1733,6 +1733,16 @@ const DOIGTS=(()=>{
     if(h.n===25){const rr0=h.m===2?RING.DB:RING.B;for(let k=0;k<12;k++)for(const f of [.3,.75])out.push(pt(k/12*Math.PI*2,lerp(rr0[0],rr0[1],f)));return out}
     const i=ORDER.indexOf(h.n),ring=RING[h.ring||(h.m===3?'T':h.m===2?'D':'in')];
     for(let a=-3;a<=3;a++)for(const f of [.12,.38,.62,.88])out.push(pt((i*18+a*2.6)*Math.PI/180,lerp(ring[0],ring[1],f)));return out}
+  // la cible ne donne que le secteur : chaque case (secteur + anneau) est classée une fois pour toute la volée
+  const KEYS=[];ORDER.forEach((n,i)=>{for(const r of ['in','T','out','D'])KEYS.push({k:n+':'+r,n,i,r})});KEYS.push({k:'B',r:'B'},{k:'DB',r:'DB'});
+  function segSamples(o){const out=[];if(o.r==='B'||o.r==='DB'){const rr0=RING[o.r];for(let a=0;a<16;a++)for(const f of [.25,.75])out.push(pt(a/16*Math.PI*2,lerp(rr0[0],rr0[1],f)));return out}
+    const ring=RING[o.r];for(let a=-3;a<=3;a++)for(const f of [.1,.37,.63,.9])out.push(pt((o.i*18+a*2.7)*Math.PI/180,lerp(ring[0],ring[1],f)));return out}
+  function classify(){const h=M_.hand,pose=h.from?h.to:h.cur,G=handGeom({cur:pose,tw:[0,0,0,0,0],jerk:0,seed:h.seed},0),map={};
+    for(const o of KEYS){const ss=segSamples(o),info=ss.map(s=>({s,...handDist(G,s.x,s.y)})),cov=info.filter(q=>q.d<0);
+      let st='free';if(cov.length/info.length>=.3)st='hand';else{const near=new Set(info.filter(q=>q.d>=0&&q.d<18&&q.fi>=0).map(q=>q.fi));if(near.size>=2)st='x3';else if(near.size===1||cov.length||info.some(q=>q.d<12))st='x2'}
+      map[o.k]={st,o,free:info.filter(q=>q.d>=6).map(q=>q.s),on:cov.map(q=>q.s),all:ss}}
+    return map}
+  const keyOf=h=>h.n===25?(h.m===2?'DB':'B'):h.n+':'+(h.ring||(h.m===3?'T':h.m===2?'D':'in'));
   /* ---------- partie ---------- */
   function newMatch(players,len){M_={n:players.length,players,len,cur:0,t:0,lastShot:-99,phase:'wait',darts:[],react:0,
     ps:players.map(()=>({score:0,vols:0,hurt:0,bonus:0})),hand:{cur:newPose(0),tw:[0,0,0,0,0],jerk:0,seed:rnd()*10,band:[],next:3}};M_.hand.from=null;covCache=null}
@@ -1742,20 +1752,17 @@ const DOIGTS=(()=>{
   function dart(h){
     if(!M_||M_.phase!=='play'||h.btn)return false;const p=P();M_.lastShot=M_.t;
     if(h.n===0){App.toast('Raté','À côté de la cible');return true}
-    const G=handGeom(M_.hand,clock),ss=samples(h),info=ss.map(s=>({s,...handDist(G,s.x,s.y)}));
-    const cov=info.filter(o=>o.d<0),f=cov.length/info.length;
+    if(!covCache)covCache=classify();const c=covCache[keyOf(h)];
     const val=h.n===25?(h.m===2?50:25):h.n*h.m,tag=h.n===25?(h.m===2?'50':'25'):(h.m===3?'T':h.m===2?'D':'')+h.n;
-    if(f>0&&rnd()<Math.min(1,f*1.25)){const o=pickR(rnd,cov);p.score-=50;p.hurt++;
-      const q=toLocal(G,o.s.x,o.s.y);M_.hand.band.push({x:q.x,y:q.y,r:rnd()*3});M_.hand.jerk=.001;M_.react=1;FX.shake+=9;
-      FX.texts.push({x:o.s.x,y:o.s.y-40,t:pickR(rnd,HURT),life:1.6,big:true});FX.texts.push({x:o.s.x,y:o.s.y+10,t:'−50',life:1.4});
-      for(let k=0;k<14;k++)FX.parts.push({ty:'spark',x:o.s.x,y:o.s.y,vx:(M()-.5)*7,vy:-M()*6,s:3+M()*3,c:M()<.5?'#ffd23f':'#ffffff',life:.7});
+    if(c.st==='hand'){const sp=pickR(rnd,c.on.length?c.on:c.all);p.score-=50;p.hurt++;const G=handGeom(M_.hand,clock);
+      const q=toLocal(G,sp.x,sp.y);M_.hand.band.push({x:q.x,y:q.y,r:rnd()*3});M_.hand.jerk=.001;M_.react=1;FX.shake+=9;
+      FX.texts.push({x:sp.x,y:sp.y-40,t:pickR(rnd,HURT),life:1.6,big:true});FX.texts.push({x:sp.x,y:sp.y+10,t:'−50',life:1.4});
+      for(let k=0;k<14;k++)FX.parts.push({ty:'spark',x:sp.x,y:sp.y,vx:(M()-.5)*7,vy:-M()*6,s:3+M()*3,c:M()<.5?'#ffd23f':'#ffffff',life:.7});
       SFX.thud(6);SFX.hit();App.toast(tag,'Dans la main ! −50');return true}
-    const free=info.filter(o=>o.d>=0);const o=pickR(rnd,free.length?free:info);
-    const near=new Set(info.filter(q=>q.d>=0&&q.d<16&&q.fi>=0).map(q=>q.fi));
-    let mult=1,lbl='';if(near.size>=2){mult=3;lbl='Entre les doigts ! ×3'}else if(near.size===1||info.some(q=>q.d>=0&&q.d<10)){mult=2;lbl='Frôlé ! ×2'}
+    const mult=c.st==='x3'?3:c.st==='x2'?2:1,lbl=mult===3?'Entre les doigts ! ×3':mult===2?'Frôlé ! ×2':'',sp=pickR(rnd,c.free.length?c.free:c.all);
     const pts=val*mult;p.score+=pts;if(mult>1)p.bonus++;
-    M_.darts.push({x:o.s.x,y:o.s.y,c:M_.players[M_.cur].color,t:0});
-    FX.texts.push({x:o.s.x,y:o.s.y-34,t:'+'+pts,life:1.2,big:mult>1});if(mult>1){FX.texts.push({x:CX,y:CY-R-20,t:lbl,life:1.6,big:true});SFX.pop()}else SFX.thud(2);
+    M_.darts.push({x:sp.x,y:sp.y,c:M_.players[M_.cur].color,t:0});
+    FX.texts.push({x:sp.x,y:sp.y-34,t:'+'+pts,life:1.2,big:mult>1});if(mult>1){FX.texts.push({x:CX,y:CY-R-20,t:lbl,life:1.6,big:true});SFX.pop()}else SFX.thud(2);
     App.toast(tag,lbl||('+'+pts));return true}
   function step(){const dt=STEP/1000;M_.t+=dt;const h=M_.hand;
     if(h.jerk>0){h.jerk+=dt*1.25;if(h.jerk>=1)h.jerk=0}
@@ -1773,8 +1780,7 @@ const DOIGTS=(()=>{
   function scores(){return M_.ps.map(p=>p.score)}
   function results(){return M_.ps.map((p,i)=>({i,v:p.score,score:p.score,main:p.score+' pts',sub:p.hurt+' doigt'+(p.hurt>1?'s':'')+' touché'+(p.hurt>1?'s':'')+' · '+p.bonus+' frôlé'+(p.bonus>1?'s':'')})).sort((a,b)=>b.score-a.score)}
   function hud(){const p=P();return {title:'Volée '+Math.min(p.vols+1,M_.len)+'/'+M_.len,text:p.score+' pts',prog:p.vols/M_.len}}
-  function leds(){if(!M_)return [];if(covCache)return covCache;const h=M_.hand,G=handGeom({...h,tw:[0,0,0,0,0],jerk:0,cur:h.to&&h.from?h.to:h.cur},0),out=[];
-    ORDER.forEach((n,i)=>{let hit=0,tot=0;for(let a=-3;a<=3;a++)for(let k=0;k<10;k++){tot++;const s=pt((i*18+a*2.6)*Math.PI/180,.1+k*.09);if(handDist(G,s.x,s.y).d<0)hit++}if(hit/tot>.12)out.push(n)});return covCache=out}
+  function leds(){if(!M_)return [];if(!covCache)covCache=classify();const out=new Set();for(const k in covCache){const c=covCache[k];if(c.st==='hand'&&c.o.n)out.add(c.o.n)}return [...out]}
   /* ---------- dessin ---------- */
   function boardCanvas(){if(BC)return BC;const S=Math.ceil(R*2.4),c=document.createElement('canvas');c.width=c.height=S;const X=c.getContext('2d'),o=S/2;
     X.fillStyle='#111';X.beginPath();X.arc(o,o,R*1.18,0,7);X.fill();X.strokeStyle='#3a3a3a';X.lineWidth=6;X.stroke();
@@ -1823,6 +1829,10 @@ const DOIGTS=(()=>{
     const vx0=-view.ox/view.s,vw=cv.width/view.s;ctx.strokeStyle='rgba(0,0,0,.25)';ctx.lineWidth=3;for(let x=Math.floor(vx0/140)*140;x<vx0+vw;x+=140){ctx.beginPath();ctx.moveTo(x,-200);ctx.lineTo(x,1100);ctx.stroke()}
     const lg=ctx.createRadialGradient(CX,CY-80,60,CX,CY,R*1.9);lg.addColorStop(0,'rgba(255,210,150,.22)');lg.addColorStop(1,'rgba(255,210,150,0)');ctx.fillStyle=lg;ctx.fillRect(vx0,-200,vw,1300);
     const b=boardCanvas();ctx.drawImage(b,CX-b.width/2,CY-b.height/2);
+    if(!M_.hand.from){if(!covCache)covCache=classify();for(const k in covCache){const c=covCache[k];if(c.st==='free')continue;
+      ctx.fillStyle=c.st==='hand'?'rgba(255,40,40,.42)':c.st==='x3'?'rgba(255,200,0,.55)':'rgba(255,230,120,.3)';ctx.beginPath();
+      if(c.o.r==='B'||c.o.r==='DB'){ctx.arc(CX,CY,RING[c.o.r][1]*R,0,7);if(c.o.r==='B')ctx.arc(CX,CY,RING.B[0]*R,0,7,true)}
+      else{const a0=(c.o.i*18-9-90)*Math.PI/180,a1=a0+18*Math.PI/180,rg=RING[c.o.r];ctx.arc(CX,CY,rg[1]*R,a0,a1);ctx.arc(CX,CY,rg[0]*R,a1,a0,true);ctx.closePath()}ctx.fill()}}
     for(const d of M_.darts)drawDart(ctx,d);
     const col=['#3b5bdb','#2b8a3e','#862e9c','#c92a2a','#e67700'][Math.floor(M_.hand.seed*7)%5];
     drawHand(ctx,M_.hand,clock,col);
@@ -1896,7 +1906,7 @@ const RULES={
   siege:['Le fort est vu de côté. Chaque bloc porte un numéro : touche ce numéro sur la cible pour tirer dessus.','Double et triple frappent plus fort. Bull 25 : deux bombes tombent au hasard sur le fort. Bull 50 : un météore s’abat sur le plus gros gobelin. Les barils explosent et emportent tout autour.','Objectif : éliminer tous les gobelins avec 9 fléchettes (3 volées).','Fort réussi : 5 000 points + 1 000 par fléchette restante. Sinon, des points selon les dégâts.'],
   breche:['Le fort est vu de face et la cible est posée dessus : chaque numéro vise une partie du fort, le centre de la cible vise le centre du fort.','Plus tu touches loin du centre, plus le tir part vers le bord du fort. Double et triple frappent plus fort, le bull explose au centre.','Objectif : atteindre le pourcentage de destruction demandé avec 9 fléchettes (3 volées).','Fort réussi : 5 000 points + 1 000 par fléchette restante.'],
   pirates:['Un navire à la fois, chacun le sien. La cible est posée sur le navire.','Dégâts : simple 1, double 2, triple 3, bull 4, bull 50 : 6. Les deux points faibles (en rouge, allumés sur la cible) font double dégât.','Navire coulé : le suivant est plus gros. Pas coulé en 3 volées : il s’échappe et un autre arrive.','À plusieurs, chacun avance à son rythme. Le plus de navires coulés gagne (égalité : les dégâts).'],
-  doigts:['Un fêtard a posé sa main sur la cible. Les secteurs sous sa main sont allumés sur la cible.','Chaque fléchette rapporte sa valeur (double, triple, bull compris).','Dans la main : −50 points. Juste à côté d’un doigt : ×2. Entre deux doigts : ×3.','La main change de place à chaque volée et s’avance de plus en plus. Le plus de points gagne.'],
+  doigts:['Un fêtard a posé sa main sur la cible. Les secteurs sous sa main sont allumés sur la cible.','Chaque fléchette rapporte sa valeur (double, triple, bull compris).','Les cases sous la main sont en rouge : y tirer, c’est −50. Cases jaunes au bord d’un doigt : ×2. Cases dorées entre deux doigts : ×3.','La main change de place à chaque volée et s’avance de plus en plus. Le plus de points gagne.'],
   slalom:['Une fléchette = une porte. Touche le numéro de la porte pour la passer.','Simple, double ou triple : plus l’anneau est petit, plus tu vas vite. Le bull compte comme un raté.','Un numéro voisin frôle la porte (temps perdu). Ailleurs : porte manquée, +2 secondes.','Les autres concurrents apparaissent en fantôme, là où ils étaient au même chrono que toi : va plus vite pour les dépasser. Le meilleur temps total gagne.'],
   baseball:['Défense : 3 fléchettes. Chaque numéro touché place un défenseur. Double ou triple : le numéro et ses deux voisins. Bull : des défenseurs au hasard.','Attaque : 3 fléchettes. Numéro libre : coup sûr, double (anneau double) ou triple (anneau triple). Bull : home run (+1 au 50). Numéro gardé : attrapé. Raté : retiré.','Chacun défend contre le joueur suivant, puis chacun attaque. Les numéros gardés s’allument sur la cible.','En solo, l’équipe adverse défend. Le plus de points gagne.']};
 document.querySelectorAll('.ginfo').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();audio();openRules(b.closest('[data-play]').dataset.play)});
