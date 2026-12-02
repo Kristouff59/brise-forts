@@ -536,8 +536,8 @@ window.__nativeBle={
   onData(x){let s='';try{s=atob(x)}catch(e){return}const at=s.indexOf('@');if(at>=0)s=s.slice(0,at+1);const h=CODES[s];if(h)App.dart(h)},
   onStatus(st,msg){
     if(st==='connected'){ble.ok=true;bleUI();$('err').textContent='';LED.blink(0,200,255,15);ledRefresh(600);$('tb').classList.remove('on');App.toast&&App.toast('','Granboard connectée')}
-    else if(st==='disconnected'){const was=ble.ok;ble.ok=false;bleUI();if(was&&App.toast)App.toast('','Granboard déconnectée · reconnexion…')}
-    else if(st==='scanning'||st==='connecting'){$('btTxt').textContent=st==='scanning'?'Recherche de la Granboard…':'Connexion…'}
+    else if(st==='disconnected'){const was=ble.ok;ble.ok=false;bleUI();if(!was)$('btTxt').textContent='Nouvel essai…';if(was&&App.toast)App.toast('','Granboard déconnectée · reconnexion…')}
+    else if(st==='scanning'||st==='connecting'){$('btTxt').textContent=st==='scanning'?'Recherche de la Granboard…':'Connexion…'+(msg?' ('+msg+')':'')}
     else if(st==='error'){ble.ok=false;bleUI();$('err').textContent=msg;if(App.screen!=='home'&&App.toast)App.toast('',msg,3200)}
   }};
 function bleUI(){$('btRow').classList.toggle('ok',ble.ok);$('btTxt').textContent=ble.ok?'Granboard connectée':'Granboard non connectée';$('btBtn').style.display=ble.ok?'none':'';$('hBle').classList.toggle('on',ble.ok)}

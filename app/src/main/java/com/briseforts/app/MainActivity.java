@@ -61,7 +61,8 @@ public class MainActivity extends Activity {
     private BluetoothDevice device;
     private BluetoothGattCharacteristic writeChar;
     private boolean scanning = false, connected = false, wantConnection = false, pendingConnect = false;
-    private int failCount = 0, connectToken = 0;
+    private int failCount = 0, connectToken = 0, attempt = 0, lastCode = 0;
+    private boolean discoverRetried = false;
     private final ArrayDeque<byte[]> writeQueue = new ArrayDeque<>();
     private boolean writeBusy = false;
 
@@ -164,7 +165,7 @@ public class MainActivity extends Activity {
 
     private class Bridge {
         @JavascriptInterface
-        public void connect() { ui.post(() -> { if (!connected) { device = null; failCount = 0; closeGatt(); } startConnect(); }); }
+        public void connect() { ui.post(() -> { if (!connected) { device = null; failCount = 0; attempt = 0; lastCode = 0; closeGatt(); } startConnect(); }); }
 
         @JavascriptInterface
         public void disconnect() { ui.post(() -> { wantConnection = false; stopScan(); closeGatt(); status("disconnected", ""); }); }
@@ -304,11 +305,16 @@ public class MainActivity extends Activity {
     @SuppressLint("MissingPermission")
     private void connectGatt(BluetoothDevice d) {
         closeGatt();
-        status("connecting", "");
+        attempt++; discoverRetried = false;
+        status("connecting", attempt > 1 ? "essai " + attempt + (lastCode != 0 ? " · code " + lastCode : "") : "");
         if (Build.VERSION.SDK_INT >= 23) gatt = d.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
         else gatt = d.connectGatt(this, false, gattCallback);
         final int tok = ++connectToken;
-        ui.postDelayed(() -> { if (tok == connectToken && !connected && gatt != null) { closeGatt(); onLinkFailed(false); } }, 10000);
+        ui.postDelayed(() -> { if (tok == connectToken && !connected && gatt != null) { lastCode = -1; refreshCache(gatt); closeGatt(); onLinkFailed(false); } }, 20000);
+    }
+
+    private void refreshCache(BluetoothGatt g) {
+        try { if (g != null) g.getClass().getMethod("refresh").invoke(g); } catch (Exception ignored) { }
     }
 
     /* Échec ou perte de liaison : on réessaie, puis on relance une vraie recherche si l'appareil mémorisé ne répond plus */
@@ -316,12 +322,12 @@ public class MainActivity extends Activity {
         status("disconnected", "");
         if (!wantConnection) return;
         if (!was) failCount++;
-        if (failCount >= 2 || device == null) {
+        if (failCount >= 4 || device == null) {
             failCount = 0; device = null;
             ui.postDelayed(() -> { if (wantConnection && !connected && !scanning) startConnect(); }, 800);
         } else {
             final BluetoothDevice d = device;
-            ui.postDelayed(() -> { if (wantConnection && !connected && d != null) connectGatt(d); }, was ? 1500 : 2500);
+            ui.postDelayed(() -> { if (wantConnection && !connected && d != null) connectGatt(d); }, was ? 1500 : 1200);
         }
     }
 
@@ -342,12 +348,14 @@ public class MainActivity extends Activity {
         @Override
         public void onConnectionStateChange(BluetoothGatt g, int st, int newState) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
-                ui.post(() -> { if (gatt != null) gatt.discoverServices(); });
+                ui.postDelayed(() -> { if (gatt != null && g == gatt) gatt.discoverServices(); }, 600);
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 ui.post(() -> {
                     if (g != gatt) return;
                     boolean was = connected;
+                    lastCode = st;
                     connectToken++;
+                    if (!was) refreshCache(g);
                     closeGatt();
                     onLinkFailed(was);
                 });
@@ -358,9 +366,12 @@ public class MainActivity extends Activity {
         @Override
         public void onServicesDiscovered(BluetoothGatt g, int st) {
             ui.post(() -> {
-                if (gatt == null) return;
+                if (gatt == null || g != gatt) return;
                 BluetoothGattService svc = gatt.getService(SERVICE);
-                if (svc == null) { status("error", "Ce n'est pas une Granboard."); closeGatt(); device = null; return; }
+                if (svc == null || st != BluetoothGatt.GATT_SUCCESS) {
+                    if (!discoverRetried) { discoverRetried = true; refreshCache(gatt); ui.postDelayed(() -> { if (gatt != null) gatt.discoverServices(); }, 800); return; }
+                    lastCode = st; connectToken++; closeGatt(); onLinkFailed(false); return;
+                }
                 BluetoothGattCharacteristic notifyChar = null, w = null, wFallback = null;
                 List<BluetoothGattCharacteristic> chars = new ArrayList<>(svc.getCharacteristics());
                 for (BluetoothGattCharacteristic c : chars) {
@@ -379,6 +390,7 @@ public class MainActivity extends Activity {
                 } else {
                     writeDescriptorLegacy(desc);
                 }
+                ui.postDelayed(MainActivity.this::markConnected, 2000);
             });
         }
 
@@ -413,7 +425,7 @@ public class MainActivity extends Activity {
 
     private void markConnected() {
         if (connected) return;
-        connected = true; failCount = 0;
+        connected = true; failCount = 0; attempt = 0; lastCode = 0; connectToken++;
         status("connected", "");
         pumpWrites();
     }
