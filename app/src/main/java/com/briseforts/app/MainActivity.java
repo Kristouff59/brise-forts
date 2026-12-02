@@ -284,7 +284,8 @@ public class MainActivity extends Activity {
             if (match) {
                 stopScan();
                 device = d;
-                connectGatt(d);
+                status("connecting", "");
+                ui.postDelayed(() -> { if (wantConnection && !connected && device == d) connectGatt(d); }, 500);
             }
         }
 
@@ -307,10 +308,12 @@ public class MainActivity extends Activity {
         closeGatt();
         attempt++; discoverRetried = false;
         status("connecting", attempt > 1 ? "essai " + attempt + (lastCode != 0 ? " · code " + lastCode : "") : "");
-        if (Build.VERSION.SDK_INT >= 23) gatt = d.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
-        else gatt = d.connectGatt(this, false, gattCallback);
+        boolean auto = attempt % 2 == 0;   // un essai sur deux en mode « auto » : il attend que la cible accepte, sans délai d'expiration court
+        if (Build.VERSION.SDK_INT >= 26) gatt = d.connectGatt(this, auto, gattCallback, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, ui);
+        else if (Build.VERSION.SDK_INT >= 23) gatt = d.connectGatt(this, auto, gattCallback, BluetoothDevice.TRANSPORT_LE);
+        else gatt = d.connectGatt(this, auto, gattCallback);
         final int tok = ++connectToken;
-        ui.postDelayed(() -> { if (tok == connectToken && !connected && gatt != null) { lastCode = -1; refreshCache(gatt); closeGatt(); onLinkFailed(false); } }, 20000);
+        ui.postDelayed(() -> { if (tok == connectToken && !connected && gatt != null) { lastCode = -1; refreshCache(gatt); closeGatt(); onLinkFailed(false); } }, 25000);
     }
 
     private void refreshCache(BluetoothGatt g) {
