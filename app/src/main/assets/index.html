@@ -1559,11 +1559,12 @@ const SLALOM=(()=>{
   function course(){const g=[],used=[];for(let i=0;i<NG;i++){const side=i%2?1:-1,pool=side>0?RIGHT:LEFT;let n;do n=pickR(rnd,pool);while(used.slice(-6).includes(n));used.push(n);g.push({n,side,x:side*GX,z:(i+1)*D,res:null})}return g}
   function courseFor(r){M_.courses=M_.courses||[];return M_.courses[r]||(M_.courses[r]=course())}
   // position d'un concurrent sur la piste à un instant de course donné (ses temps réels, puis son rythme moyen)
-  function zAt(q,t){let T=0,z=q.gates[0].z-D/2,k=0;for(const g of q.gates){if(!g.res)break;const T2=T+g.dt;if(t<=T2)return lerp(z,g.z,(t-T)/g.dt);T=T2;z=g.z;k++}
-    const avg=k?T/k:1.5,end=q.gates[NG-1].z+D/2;if(k>=NG)return Math.min(end,z+(t-T)/avg*D*.5);return Math.min(end,z+(t-T)/avg*D)}
+  const played=q=>{let T=0;for(const g of q.gates){if(!g.res)break;T+=g.dt}return T};
+  function zAt(q,t){let T=0,last=null;for(const g of q.gates){if(!g.res)break;if(t<=T+g.dt)return g.z-D+Math.max(0,(t-T)/g.dt)*D;T+=g.dt;last=g}
+    return last?last.z+2:q.gates[0].z-D}
   // écart d'un concurrent par rapport au joueur : différence de chrono au même nombre de portes passées
   function gap(p,q){const kp=p.gates.filter(g=>g.res).length,kq=q.gates.filter(g=>g.res).length,k=Math.min(kp,kq);let tp=0,tq=0;for(let i=0;i<k;i++){tp+=p.gates[i].dt;tq+=q.gates[i].dt}return Math.max(-400,Math.min(400,(tp-tq)*D/1.5))}
-  function newRun(p){p.gates=courseFor(p.run).map(g=>({n:g.n,side:g.side,x:g.x,z:g.z,res:null}));p.g=0;p.time=0;p.camZ=p.gates[0].z-D*.55-ZS;p.vq=[];p.cx=0;p.v=0;p.pen=0;p.fall=0}
+  function newRun(p){p.gates=courseFor(p.run).map(g=>({n:g.n,side:g.side,x:g.x,z:g.z,res:null}));p.g=0;p.time=0;p.camZ=p.gates[0].z-D-ZS;p.cx=0;p.v=0;p.pen=0;p.fall=0}
   function passX(g){const r=g.res||'ok';const o=g.side;if(r==='miss')return g.touch?g.x+o*(HW+1.2):g.x-o*(HW+8);if(r==='close')return g.x+o*(HW+12);return g.x+o*(HW+(r==='perfect'?4.2:r==='good'?5:5.8))}
   function pathX(p,z){const pts=[[0,0]];for(const g of p.gates){pts.push([g.z-D/2,0]);pts.push([g.z,passX(g)])}const L=p.gates[NG-1];pts.push([L.z+D/2,0],[L.z+D*3,0]);
     if(z<=0)return 0;for(let i=1;i<pts.length;i++){if(z<=pts[i][0]){const a=pts[i-1],b=pts[i],u=(z-a[0])/(b[0]-a[0]),e=(1-Math.cos(u*Math.PI))/2;return lerp(a[1],b[1],e)}}return 0}
@@ -1575,7 +1576,7 @@ const SLALOM=(()=>{
   }
   const P=()=>M_.ps[M_.cur];
   function turn(){const p=P();return {p:M_.cur,title:M_.players[M_.cur].name,tag:'Manche '+(p.run+1)+' / '+M_.len,sub:''}}
-  function beginTurn(){M_.phase='play';M_.ov={};P().vq=[]}
+  function beginTurn(){M_.phase='play';M_.ov={}}
   function nb(a,b){const i=ORDER.indexOf(a),j=ORDER.indexOf(b);return (i-j+20)%20===1||(j-i+20)%20===1}
   function dart(h){
     if(!M_||M_.phase!=='play'||h.btn)return false;const p=P();if(p.g>=NG)return true;
@@ -1584,7 +1585,7 @@ const SLALOM=(()=>{
     else if(h.n&&nb(h.n,gt.n)){res='close';dt=2.1}
     else{res='miss';dt=3.5}
     p.darts++;if(res==='perfect')p.perf++;if(res==='miss')p.miss++;
-    gt.res=res;gt.dt=dt;(p.vq=p.vq||[]).push({perfect:1,good:.82,ok:.62,close:.35,miss:.08}[res]);if(res==='miss')gt.touch=rnd()<.5;M_.anim.push({gt});M_.lastShot=M_.t;p.g++;
+    gt.res=res;gt.dt=dt;if(res==='miss')gt.touch=rnd()<.5;M_.anim.push({gt});M_.lastShot=M_.t;p.g++;
     const tag=h.n===0?'Raté':h.n===25?(h.m===2?'50':'25'):(h.m===3?'T':h.m===2?'D':'')+h.n;
     App.toast(tag,res==='perfect'?'Parfait':res==='miss'?'Porte manquée +2 s':res==='close'?'Frôlée':'');
     return true;
@@ -1593,12 +1594,11 @@ const SLALOM=(()=>{
     const dt=STEP/1000;M_.t+=dt;const p=P();
     for(const s of M_.snow){s.y+=s.v*1.6;s.x+=Math.sin(M_.t+s.y*.01)*.3;if(s.y>900){s.y=-10;s.x=rnd()*1800-100}}
     // position de repos : après la dernière porte jouée, plus ou moins loin selon l'élan de la volée (triples = loin)
-    const last=[...p.gates].reverse().find(g=>g.res),vq=p.vq&&p.vq.length?p.vq:[.5],avg=vq.reduce((a,b)=>a+b,0)/vq.length;
-    const glide=last===p.gates[NG-1]?D*.9:D*(.1+.78*avg);
-    const tgt=last?last.z+glide-ZS:p.gates[0].z-D*.55-ZS;
+    const last=[...p.gates].reverse().find(g=>g.res);
+    const tgt=(last?last.z+(last===p.gates[NG-1]?D*.6:2):p.gates[0].z-D)-ZS;
     p.v=p.v||0;const k=5.5,c=2*Math.sqrt(k)*1.05;p.v+=(k*(tgt-p.camZ)-c*p.v)*dt;p.v=Math.max(-5,Math.min(p.v,170));p.camZ+=p.v*dt;
     // temps affiché : proportionnel au passage de chaque porte
-    const z=p.camZ+ZS;let tm=p.pen||0;if(p.fall)p.fall=Math.max(0,p.fall-dt*1.2);for(const g of p.gates)if(g.res)tm+=g.dt*Math.max(0,Math.min(1,(z-(g.z-D/2))/(D/2)));p.time=tm;
+    const z=p.camZ+ZS;let tm=p.pen||0;if(p.fall)p.fall=Math.max(0,p.fall-dt*1.2);for(const g of p.gates)if(g.res)tm+=g.dt*Math.max(0,Math.min(1,(z-(g.z-D))/D));p.time=tm;
     for(const g of p.gates)if(g.res&&!g.fx&&z>=g.z-1){g.fx=1;M_.anim.shift();
       if(g.res==='miss'){FX.texts.push({x:800,y:420,t:'+2 s',life:1.3,big:true});SFX.thud(3);if(g.touch){g.wob=1;FX.shake+=3}}
       else if(g.res==='perfect'){FX.texts.push({x:800,y:420,t:'PARFAIT',life:1.1,big:true});SFX.tick()}
@@ -1607,7 +1607,7 @@ const SLALOM=(()=>{
     const sl=(pathX(p,z+1)-pathX(p,z-1))/2,q=proj(pathX(p,z),z);
     if(q&&Math.abs(sl)>.12&&p.v>8&&M()<.8){for(let i=0;i<3;i++)FX.parts.push({ty:'spark',x:q.x+(M()-.5)*24,y:q.y+4,vx:-Math.sign(sl)*(2+M()*5),vy:-1-M()*3.5,s:2+M()*3.5,c:'#ffffff',life:.55})}
     p.cx+=(pathX(p,z)*.3-p.cx)*Math.min(1,dt*3);
-    M_.ps.forEach((q,j)=>{if(j===M_.cur||q.run!==p.run)return;const key=M_.cur+'>'+j+'>'+p.run,ahead=z>q.camZ+ZS+1;M_.ov=M_.ov||{};
+    M_.ps.forEach((q,j)=>{if(j===M_.cur||q.run!==p.run)return;const key=M_.cur+'>'+j+'>'+p.run,ahead=z>zAt(q,p.time)+1;M_.ov=M_.ov||{};
       if(M_.ov[key]===false&&ahead){FX.texts.push({x:800,y:360,t:'Dépasse '+M_.players[j].name+' !',life:1.4,big:true});SFX.whoosh();}
       M_.ov[key]=ahead});
     if(M_.finish){M_.finish.t+=dt}
@@ -1667,11 +1667,11 @@ const SLALOM=(()=>{
     // arbres et portes du fond vers l'avant
     const items=[];for(const t of M_.trees){let z=t.z;const span=60*28;z=p.camZ+((z-p.camZ)%span+span)%span;items.push({z,f:()=>{const q=proj(t.side*t.off,z);if(q&&q.s<8)tree(q.x,q.y,q.s*t.s*1.4,t.v)}})}
     p.gates.forEach((g,i)=>{if(g.z>p.camZ+2&&g.z<p.camZ+900)items.push({z:g.z,f:()=>gate(g,i===p.g)})});
-    M_.ps.forEach((q,j)=>{if(j===M_.cur||q.run!==p.run||q.run>=M_.len)return;const qz=q.camZ+ZS;if(qz<=p.camZ+3||qz>p.camZ+900)return;
+    M_.ps.forEach((q,j)=>{if(j===M_.cur||q.run!==p.run||q.run>=M_.len)return;if(p.time>played(q)+.05)return;const qz=zAt(q,p.time);if(qz<=p.camZ+3||qz>p.camZ+900)return;
       const lane=((j-M_.cur+M_.n)%M_.n%2?1:-1)*(10+Math.floor(((j-M_.cur+M_.n)%M_.n-1)/2)*7)*Math.max(0,1-Math.abs(qz-(p.camZ+ZS))/45);items.push({z:qz,f:()=>{const a=proj(pathX(q,qz)+lane,qz);if(!a)return;const sc=a.s/(F/ZS),sl=(pathX(q,qz+1)-pathX(q,qz-1))/2;
-        skier(a.x,a.y+8*sc,M_.players[j].color,Math.max(-.3,Math.min(.3,sl))+Math.sin(clock*1.1+j)*.04,sc);
+        ctx.globalAlpha=.62;skier(a.x,a.y+8*sc,M_.players[j].color,Math.max(-.3,Math.min(.3,sl))+Math.sin(clock*1.1+j)*.04,sc);
         if(sc<.22)return;const nm=M_.players[j].name,fs=Math.max(11,22*Math.min(1.1,sc*1.4));ctx.font='800 '+fs+'px Inter,system-ui,sans-serif';const tw=ctx.measureText(nm).width+fs;
-        const ty=a.y-175*sc-fs*1.2;ctx.fillStyle='rgba(11,13,17,.72)';rr(a.x-tw/2,ty-fs*.75,tw,fs*1.5,fs*.6);ctx.fill();ctx.fillStyle=M_.players[j].color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(nm,a.x,ty)}})});
+        const ty=a.y-175*sc-fs*1.2;ctx.fillStyle='rgba(11,13,17,.72)';rr(a.x-tw/2,ty-fs*.75,tw,fs*1.5,fs*.6);ctx.fill();ctx.fillStyle=M_.players[j].color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(nm,a.x,ty);ctx.globalAlpha=1}})});
     {const zs=p.camZ+ZS,sl=(pathX(p,zs+1)-pathX(p,zs-1))/2;items.push({z:zs,f:()=>{const sq=proj(pathX(p,zs),zs);skier(sq?sq.x:800,sq?sq.y+8:810,M_.players[M_.cur].color,Math.max(-.3,Math.min(.3,sl*1.0))+Math.sin(clock*1.3)*.02+(p.fall||0)*Math.sin(clock*18)*.6)}})}
     items.sort((a,b)=>b.z-a.z).forEach(it=>it.f());
     // ligne d'arrivée
@@ -1680,7 +1680,7 @@ const SLALOM=(()=>{
     ctx.fillStyle='rgba(255,255,255,.9)';for(const s of M_.snow)ctx.fillRect(vx0+s.x,s.y,s.s,s.s);
     drawFx();
     // chrono et place
-    if(M_.n>1){const same=M_.ps.filter(q=>q.run===p.run);const rk=1+same.filter(q=>q!==p&&q.camZ>p.camZ+1).length;ctx.fillStyle='rgba(11,13,17,.78)';rr(vx0+vw-250,146,230,40,12);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 20px Inter,system-ui,sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText((rk===1?'1er':rk+'e')+' / '+same.length,vx0+vw-38,167);ctx.textAlign='left';ctx.fillStyle='#9aa3ae';ctx.font='700 14px Inter,system-ui,sans-serif';ctx.fillText('PLACE',vx0+vw-236,167)}
+    if(M_.n>1){const same=M_.ps.filter(q=>q.run===p.run);const rk=1+same.filter(q=>q!==p&&gap(p,q)>.05).length;ctx.fillStyle='rgba(11,13,17,.78)';rr(vx0+vw-250,146,230,40,12);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 20px Inter,system-ui,sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText((rk===1?'1er':rk+'e')+' / '+same.length,vx0+vw-38,167);ctx.textAlign='left';ctx.fillStyle='#9aa3ae';ctx.font='700 14px Inter,system-ui,sans-serif';ctx.fillText('PLACE',vx0+vw-236,167)}
     ctx.fillStyle='rgba(11,13,17,.78)';rr(vx0+vw-250,74,230,64,14);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 34px Inter,system-ui,sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(fmtT(p.time),vx0+vw-58,106);ctx.font='700 16px Inter,system-ui,sans-serif';ctx.fillStyle='#9aa3ae';ctx.fillText('s',vx0+vw-38,110);
     if(M_.finish){const k=Math.min(1,M_.finish.t*3);ctx.globalAlpha=k;ctx.fillStyle='rgba(11,13,17,.8)';rr(800-200,380,400,90,18);ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='900 44px Inter,system-ui,sans-serif';ctx.fillText(fmtT(M_.finish.time)+' s',800,428);ctx.globalAlpha=1}
   }
@@ -1751,7 +1751,7 @@ const RULES={
   siege:['Le fort est vu de côté. Chaque bloc porte un numéro : touche ce numéro sur la cible pour tirer dessus.','Double et triple frappent plus fort. Bull 25 : deux bombes tombent au hasard sur le fort. Bull 50 : un météore s’abat sur le plus gros gobelin. Les barils explosent et emportent tout autour.','Objectif : éliminer tous les gobelins avec 9 fléchettes (3 volées).','Fort réussi : 5 000 points + 1 000 par fléchette restante. Sinon, des points selon les dégâts.'],
   breche:['Le fort est vu de face et la cible est posée dessus : chaque numéro vise une partie du fort, le centre de la cible vise le centre du fort.','Plus tu touches loin du centre, plus le tir part vers le bord du fort. Double et triple frappent plus fort, le bull explose au centre.','Objectif : atteindre le pourcentage de destruction demandé avec 9 fléchettes (3 volées).','Fort réussi : 5 000 points + 1 000 par fléchette restante.'],
   pirates:['Un navire à la fois, chacun le sien. La cible est posée sur le navire.','Dégâts : simple 1, double 2, triple 3, bull 4, bull 50 : 6. Les deux points faibles (en rouge, allumés sur la cible) font double dégât.','Navire coulé : le suivant est plus gros. Pas coulé en 3 volées : il s’échappe et un autre arrive.','À plusieurs, chacun avance à son rythme. Le plus de navires coulés gagne (égalité : les dégâts).'],
-  slalom:['Une fléchette = une porte. Touche le numéro de la porte pour la passer.','Simple, double ou triple : plus l’anneau est petit, plus tu vas vite et plus tu prends d’élan. Le bull compte comme un raté.','Un numéro voisin frôle la porte (temps perdu). Ailleurs : porte manquée, +2 secondes.','Chacun joue à son tour, les autres attendent sur la piste là où ils se sont arrêtés : va plus vite pour les dépasser. Le meilleur temps total gagne.'],
+  slalom:['Une fléchette = une porte. Touche le numéro de la porte pour la passer.','Simple, double ou triple : plus l’anneau est petit, plus tu vas vite. Le bull compte comme un raté.','Un numéro voisin frôle la porte (temps perdu). Ailleurs : porte manquée, +2 secondes.','Les autres concurrents apparaissent en fantôme, là où ils étaient au même chrono que toi : va plus vite pour les dépasser. Le meilleur temps total gagne.'],
   baseball:['Défense : 3 fléchettes. Chaque numéro touché place un défenseur. Double ou triple : le numéro et ses deux voisins. Bull : des défenseurs au hasard.','Attaque : 3 fléchettes. Numéro libre : coup sûr, double (anneau double) ou triple (anneau triple). Bull : home run (+1 au 50). Numéro gardé : attrapé. Raté : retiré.','Chacun défend contre le joueur suivant, puis chacun attaque. Les numéros gardés s’allument sur la cible.','En solo, l’équipe adverse défend. Le plus de points gagne.']};
 document.querySelectorAll('.ginfo').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();audio();openRules(b.closest('[data-play]').dataset.play)});
 function openRules(id){const c=document.querySelector('[data-play="'+id+'"]').style.getPropertyValue('--c');const r=$('rules');r.style.setProperty('--c',c);
