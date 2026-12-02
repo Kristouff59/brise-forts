@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private BluetoothDevice device;
     private BluetoothGattCharacteristic writeChar;
     private boolean scanning = false, connected = false, wantConnection = false, pendingConnect = false;
+    private int failCount = 0, connectToken = 0;
     private final ArrayDeque<byte[]> writeQueue = new ArrayDeque<>();
     private boolean writeBusy = false;
 
@@ -163,7 +164,7 @@ public class MainActivity extends Activity {
 
     private class Bridge {
         @JavascriptInterface
-        public void connect() { ui.post(MainActivity.this::startConnect); }
+        public void connect() { ui.post(() -> { if (!connected) { device = null; failCount = 0; closeGatt(); } startConnect(); }); }
 
         @JavascriptInterface
         public void disconnect() { ui.post(() -> { wantConnection = false; stopScan(); closeGatt(); status("disconnected", ""); }); }
@@ -306,6 +307,22 @@ public class MainActivity extends Activity {
         status("connecting", "");
         if (Build.VERSION.SDK_INT >= 23) gatt = d.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
         else gatt = d.connectGatt(this, false, gattCallback);
+        final int tok = ++connectToken;
+        ui.postDelayed(() -> { if (tok == connectToken && !connected && gatt != null) { closeGatt(); onLinkFailed(false); } }, 10000);
+    }
+
+    /* Échec ou perte de liaison : on réessaie, puis on relance une vraie recherche si l'appareil mémorisé ne répond plus */
+    private void onLinkFailed(boolean was) {
+        status("disconnected", "");
+        if (!wantConnection) return;
+        if (!was) failCount++;
+        if (failCount >= 2 || device == null) {
+            failCount = 0; device = null;
+            ui.postDelayed(() -> { if (wantConnection && !connected && !scanning) startConnect(); }, 800);
+        } else {
+            final BluetoothDevice d = device;
+            ui.postDelayed(() -> { if (wantConnection && !connected && d != null) connectGatt(d); }, was ? 1500 : 2500);
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -328,12 +345,11 @@ public class MainActivity extends Activity {
                 ui.post(() -> { if (gatt != null) gatt.discoverServices(); });
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 ui.post(() -> {
+                    if (g != gatt) return;
                     boolean was = connected;
+                    connectToken++;
                     closeGatt();
-                    status("disconnected", "");
-                    if (wantConnection && device != null) {
-                        ui.postDelayed(() -> { if (wantConnection && !connected) connectGatt(device); }, was ? 1500 : 3000);
-                    }
+                    onLinkFailed(was);
                 });
             }
         }
@@ -397,7 +413,7 @@ public class MainActivity extends Activity {
 
     private void markConnected() {
         if (connected) return;
-        connected = true;
+        connected = true; failCount = 0;
         status("connected", "");
         pumpWrites();
     }
