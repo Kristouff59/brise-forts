@@ -256,6 +256,40 @@ body.kbnav .btn.kfocus::before{filter:brightness(1.25)}
 #nextPrompt.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #nextPrompt i{width:7px;height:7px;border-radius:50%;background:var(--acc,#ffb020);animation:npPulse 1.4s ease-in-out infinite}
 @keyframes npPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,176,32,.6)}50%{box-shadow:0 0 0 8px rgba(255,176,32,0)}}
+
+/* préparation de partie, avatars, profil */
+.hnav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.btn .i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.su{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+.su-art{border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--s1)}
+.su-art canvas{display:block;width:100%;aspect-ratio:16/7}
+.su-side{display:flex;flex-direction:column;gap:14px}
+.su-go{align-self:stretch;min-height:56px;font-size:19px}
+.su .pk b.ord{min-width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font-size:12px;background:rgba(0,0,0,.25);color:inherit}
+.su .pk:not(.on) b.ord{display:none}
+.addrow input{flex:1;min-width:120px;min-height:40px;background:var(--s2);border:1px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;font-size:15px;font-weight:700;padding:0 12px}
+.opt{display:flex;flex-direction:column;gap:8px}
+.av{--c:var(--acc);width:34px;height:34px;flex:none;border-radius:50%;display:inline-grid;place-items:center;background:var(--c);color:#0b0d11;font-weight:800;font-size:17px;line-height:1}
+.av.big{width:78px;height:78px;font-size:40px;box-shadow:0 0 0 4px rgba(11,13,17,.35)}
+.pk .av{width:24px;height:24px;font-size:13px;margin-left:-6px}
+.pk.on .av{box-shadow:0 0 0 2px #0b0d11}
+.ph-row{display:flex;align-items:center;gap:18px}
+.ptile .top{display:flex;align-items:center;gap:12px}
+.ptile .av{width:46px;height:46px;font-size:24px}
+.avs{display:flex;flex-wrap:wrap;gap:8px}
+.avs button{width:44px;height:44px;border-radius:12px;background:var(--s2);font-size:24px;border:2px solid transparent;color:var(--ink);font-weight:800}
+.avs button.on{border-color:#fff;background:var(--s3)}
+.pergame{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.pg{--c:var(--acc);background:var(--s2);border-radius:12px;padding:10px 12px;position:relative;overflow:hidden}
+.pg::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.pg .t{font-weight:800;font-size:15px;margin-bottom:4px}
+.pg .r{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;font-weight:600}
+.pg .r b{color:var(--ink);font-variant-numeric:tabular-nums}
+@media (max-width:760px){.su{grid-template-columns:1fr}}
+
+.ph-row .av.big{background:#0b0d11;color:var(--c);box-shadow:none}
+#suGo{min-width:150px}
+@media (max-height:480px){.su-art{display:none}.su{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -282,7 +316,8 @@ body.kbnav .btn.kfocus::before{filter:brightness(1.25)}
 <section class="scr on" id="home"><div class="wrap enter" id="homeIn">
   <div class="hero">
     <div class="logo"><span class="slab">Darts Arcade</span><span class="tag">Fléchettes · Granboard</span></div>
-    <div class="bt" id="btRow"><span class="stat"><i class="dot"></i><span id="btTxt">Granboard non connectée</span></span><button class="btn sm" id="btBtn">Connecter</button></div>
+    <div class="hnav"><button class="btn sm" id="openPlayers"><svg viewBox="0 0 24 24" class="i"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.6.2 4.5 1.9 5 5"/></svg>Joueurs</button>
+    <div class="bt" id="btRow"><span class="stat"><i class="dot"></i><span id="btTxt">Granboard non connectée</span></span><button class="btn sm" id="btBtn">Connecter</button></div></div>
   </div>
   <div class="games">
     <button class="gcard" data-play="siege" style="--c:#ffb020">
@@ -316,24 +351,27 @@ body.kbnav .btn.kfocus::before{filter:brightness(1.25)}
       <span class="gbody"><span class="gdesc">Une main traîne sur la cible · marque sans la toucher</span><span class="btn sm go">Jouer</span></span>
     </button>
   </div>
-  <div class="setup">
-    <div class="blk">
-      <div class="head"><span class="lbl">Joueurs de la partie</span><button class="btn sm ghost" id="openPlayers">Joueurs et stats</button></div>
-      <div class="row" id="homePlayers"></div>
-    </div>
-    <div class="blk">
-      <span class="lbl">Niveaux</span>
-      <div class="row"><div class="seg" id="segMode"><button data-m="classic">Classiques</button><button data-m="gen">Générés</button></div>
-        <div class="seg" id="segForts"><button data-n="3">3</button><button data-n="5">5</button><button data-n="10">10</button></div></div>
-      <div class="hint" id="modeHint"></div>
+  <div id="err"></div>
+</div></section>
+
+
+<!-- préparation d'une partie -->
+<section class="scr" id="setup"><div class="wrap">
+  <div class="topbar"><button class="ico" id="suBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="slab" id="suTitle"></span><span class="sp"></span><button class="btn sm ghost" id="suRules">Règles</button><button class="btn pri" id="suGo">Jouer</button></div>
+  <div class="su enter" id="suIn">
+    <div class="su-art"><canvas id="suArt" width="1280" height="560"></canvas></div>
+    <div class="su-side">
+      <div class="blk"><div class="head"><span class="lbl">Joueurs</span><span class="hint" id="suCount"></span></div>
+        <div class="row" id="suPlayers"></div>
+        <div class="row addrow"><input id="suNew" maxlength="16" placeholder="Nouveau joueur" autocomplete="off"><button class="btn sm" id="suAdd">Ajouter</button></div></div>
+      <div class="blk" id="suOpts"></div>
     </div>
   </div>
-  <div id="err"></div>
 </div></section>
 
 <!-- liste des joueurs -->
 <section class="scr" id="players"><div class="wrap">
-  <div class="topbar"><button class="ico" id="plBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="slab">Joueurs</span><span class="sp"></span></div>
+  <div class="topbar"><button class="ico" id="plBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="slab">Joueurs</span><span class="sp"></span><button class="btn sm pri" id="plNew">+ Nouveau joueur</button></div>
   <div class="ptiles enter" id="ptiles"></div>
 </div></section>
 
@@ -341,16 +379,18 @@ body.kbnav .btn.kfocus::before{filter:brightness(1.25)}
 <section class="scr" id="player"><div class="wrap">
   <div class="phead" id="phead">
     <button class="ico back" id="pdBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <div class="ph-band"><div><div class="ph-kick">Profil joueur</div><div class="ph-name" id="pdName"></div><div class="ph-sub" id="pdSub"></div></div></div>
+    <div class="ph-band"><div class="ph-row"><span class="av big" id="pdAv"></span><div><div class="ph-kick">Profil joueur</div><div class="ph-name" id="pdName"></div><div class="ph-sub" id="pdSub"></div></div></div></div>
   </div>
   <div class="pgrid enter" id="pdGrid">
     <div class="kpis" id="pdKpis"></div>
+    <div class="pcard c12"><h4 class="lbl">Par jeu</h4><div class="pergame" id="pdGames"></div></div>
     <div class="pcard c4"><h4 class="lbl">Précision</h4><div class="bars" id="pdAcc"></div></div>
     <div class="pcard c4"><h4 class="lbl">Secteurs touchés</h4><canvas class="heat" id="pdHeat" width="420" height="420"></canvas><div class="kv" id="pdFav" style="text-align:center;margin-top:8px"></div></div>
     <div class="pcard c4"><h4 class="lbl">Dernières parties</h4><div class="hist" id="pdHist"></div></div>
     <div class="pcard c12"><h4 class="lbl">Profil</h4>
       <div class="field"><label class="lbl" for="pdInput">Nom</label><input id="pdInput" maxlength="16" autocomplete="off"></div>
       <div class="field"><span class="lbl">Couleur</span><div class="swatches" id="pdSw"></div></div>
+      <div class="field"><span class="lbl">Avatar</span><div class="avs" id="pdAvs"></div></div>
       <div class="danger-row"><button class="btn sm danger" id="pdReset">Remettre les stats à zéro</button><button class="btn sm danger" id="pdDel">Supprimer le joueur</button></div>
     </div>
   </div>
@@ -1908,10 +1948,12 @@ const stars=n=>'<span class="stz">'+[0,1,2].map(i=>'<span class="'+(i<n?'':'off'
 const newId=()=>'p'+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
 
 const App={screen:'home',mod:null,S:null,paused:false,guide:store.get('guide',true),shownAt:0,forts:store.get('forts',5),mode:store.get('mode','classic'),
-  players:(store.get('players',null)||[{name:'Joueur 1',color:COLORS[0]}]).map(p=>({id:p.id||newId(),name:p.name,color:p.color,active:p.active!==false}))};
+  players:(store.get('players',null)||[{name:'Joueur 1',color:COLORS[0]}]).map((p,i)=>({id:p.id||newId(),name:p.name,color:p.color,av:p.av||'',active:p.active!==false,ord:p.ord==null?i:p.ord}))};
 store.set('players',App.players);
 const savePlayers=()=>store.set('players',App.players);
-const activePlayers=()=>{let a=App.players.filter(p=>p.active);if(!a.length&&App.players.length){App.players[0].active=true;a=[App.players[0]];savePlayers()}return a.slice(0,MAXACTIVE)};
+const activePlayers=()=>{let a=App.players.filter(p=>p.active);if(!a.length&&App.players.length){App.players[0].active=true;a=[App.players[0]];savePlayers()}return a.sort((x,y)=>x.ord-y.ord).slice(0,MAXACTIVE)};
+const AVS=['🎯','🦊','🐻','🐼','🦁','🐯','🐸','🐵','🐧','🦉','🦄','🐲','🤠','👑','🚀','⚡','🔥','🍀'];
+const avatar=(p,cls='')=>'<span class="av '+cls+'" style="--c:'+p.color+'">'+(p.av?p.av:esc((p.name||'?').trim().charAt(0).toUpperCase()))+'</span>';
 function show(id){$(id).classList.add('on')}function hide(id){$(id).classList.remove('on')}
 function hideScene(id,cb){const el=$(id);if(!el.classList.contains('on')){cb&&cb();return}el.classList.add('out');setTimeout(()=>{el.classList.remove('on','out');cb&&cb()},300)}
 function pickForts(n){return Array.from({length:n},(_,i)=>n===1?0:Math.round(i*9/(n-1)))}
@@ -1922,29 +1964,18 @@ App.toast=(tag,msg,d=1800)=>{const t=$('toast');t.innerHTML=(tag?'<em>'+esc(tag)
 
 /* --- statistiques par joueur (gardées sur l'appareil) --- */
 const ST={all:store.get('stats',{}),
-  get(id){return this.all[id]||(this.all[id]={games:0,wins:0,forts:0,fortsWon:0,stars:0,pts:0,darts:0,S:0,D:0,T:0,B:0,DB:0,miss:0,sec:Array(21).fill(0),best:{siege:0,breche:0},hist:[]})},
+  get(id){const s=this.all[id]||(this.all[id]={games:0,wins:0,forts:0,fortsWon:0,stars:0,pts:0,darts:0,S:0,D:0,T:0,B:0,DB:0,miss:0,sec:Array(21).fill(0),best:{siege:0,breche:0},hist:[]});s.per=s.per||{};return s},
   save(){store.set('stats',this.all)},
   dart(id,h){const s=this.get(id);s.darts++;if(h.n===0)s.miss++;else if(h.n===25){if(h.m===2)s.DB++;else s.B++}else{if(h.m===3)s.T++;else if(h.m===2)s.D++;else s.S++;s.sec[h.n]=(s.sec[h.n]||0)+1}},
   fort(id,r){const s=this.get(id);s.forts++;if(r.won)s.fortsWon++;s.stars+=r.stars;s.pts+=r.score;this.save()},
-  game(id,g,total,rank,n,nf){const s=this.get(id);s.games++;if(n>1&&rank===1)s.wins++;if(total>(s.best[g]||0))s.best[g]=total;
+  game(id,g,total,rank,n,nf,sc,main){const s=this.get(id);s.games++;if(n>1&&rank===1)s.wins++;if(total>(s.best[g]||0))s.best[g]=total;
+    const q=s.per[g]||(s.per[g]={n:0,w:0,best:null,bm:''});q.n++;if(n>1&&rank===1)q.w++;if(sc==null)sc=total;if(q.best==null||sc>q.best){q.best=sc;q.bm=main||fmt(total)+' pts'}
     s.hist.unshift({d:Date.now(),g,sc:total,rk:rank,n,nf});if(s.hist.length>15)s.hist.length=15;this.save()},
   reset(id){delete this.all[id];this.save()}};
 
 /* --- accueil --- */
-function renderHome(){
-  const act=activePlayers().length;
-  $('homePlayers').innerHTML=App.players.map((p,i)=>'<button class="pk'+(p.active?' on':'')+'" data-i="'+i+'" style="--c:'+p.color+'"><i class="dot"></i>'+esc(p.name)+'</button>').join('');
-  for(const b of $('segForts').children)b.classList.toggle('on',+b.dataset.n===App.forts);
-  for(const b of $('segMode').children)b.classList.toggle('on',b.dataset.m===App.mode);
-  $('modeHint').textContent=(App.mode==='gen'?'Des niveaux inédits à chaque partie, de plus en plus durs.':'Les 10 niveaux dessinés à la main de chaque jeu.')+' '+act+' joueur'+(act>1?'s':'')+' · 3 volées de 3 fléchettes par niveau.';
-}
-$('homePlayers').onclick=e=>{const b=e.target.closest('.pk');if(!b)return;const p=App.players[+b.dataset.i];
-  if(p.active&&activePlayers().length<=1)return App.toast('','Il faut au moins un joueur');
-  if(!p.active&&activePlayers().length>=MAXACTIVE)return App.toast('','8 joueurs maximum');
-  p.active=!p.active;savePlayers();renderHome()};
-$('segMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;App.mode=b.dataset.m;store.set('mode',App.mode);renderHome()};
-$('segForts').onclick=e=>{const b=e.target.closest('button');if(!b)return;App.forts=+b.dataset.n;store.set('forts',App.forts);renderHome()};
-document.querySelectorAll('[data-play]').forEach(b=>b.onclick=e=>{if(e.target.closest('.ginfo'))return;audio();newSession(b.dataset.play)});
+function renderHome(){}
+document.querySelectorAll('[data-play]').forEach(b=>b.onclick=e=>{if(e.target.closest('.ginfo'))return;audio();openSetup(b.dataset.play)});
 const RULES={
   siege:['Le fort est vu de côté. Chaque bloc porte un numéro : touche ce numéro sur la cible pour tirer dessus.','Double et triple frappent plus fort. Bull 25 : deux bombes tombent au hasard sur le fort. Bull 50 : un météore s’abat sur le plus gros gobelin. Les barils explosent et emportent tout autour.','Objectif : éliminer tous les gobelins avec 9 fléchettes (3 volées).','Fort réussi : 5 000 points + 1 000 par fléchette restante. Sinon, des points selon les dégâts.'],
   breche:['Le fort est vu de face et la cible est posée dessus : chaque numéro vise une partie du fort, le centre de la cible vise le centre du fort.','Plus tu touches loin du centre, plus le tir part vers le bord du fort. Double et triple frappent plus fort, le bull explose au centre.','Objectif : atteindre le pourcentage de destruction demandé avec 9 fléchettes (3 volées).','Fort réussi : 5 000 points + 1 000 par fléchette restante.'],
@@ -1963,17 +1994,18 @@ $('btBtn').onclick=bleConnect;$('hBle').onclick=()=>{if(!ble.ok)bleConnect()};
 /* --- section joueurs --- */
 let curPlayer=null;
 function openPlayers(){App.screen='players';hide('home');hide('player');renderTiles();show('players');$('players').scrollTop=0}
+const favGame=s=>{let f=null,n=0;for(const g in s.per)if(s.per[g].n>n){n=s.per[g].n;f=g}return f};
+function newPlayer(name,act){const used=new Set(App.players.map(p=>p.color));const p={id:newId(),name:name||'Joueur '+(App.players.length+1),color:COLORS.find(c=>!used.has(c))||COLORS[App.players.length%COLORS.length],av:'',active:!!act&&activePlayers().length<MAXACTIVE,ord:Date.now()};
+  App.players.push(p);savePlayers();return p}
 function renderTiles(){
   const T=$('ptiles');
-  T.innerHTML=App.players.map((p,i)=>{const s=ST.get(p.id),best=Math.max(0,...Object.values(s.best).map(v=>v||0));
-    return '<button class="ptile" data-i="'+i+'" style="--c:'+p.color+'">'+(p.active?'<span class="in">En jeu</span>':'')+
-      '<span class="nm">'+esc(p.name)+'</span><span class="meta"><span><b>'+s.games+'</b> partie'+(s.games>1?'s':'')+'</span><span><b>'+s.wins+'</b> victoire'+(s.wins>1?'s':'')+'</span><span>Record <b>'+fmt(best)+'</b></span></span></button>'}).join('')+
-    (App.players.length<MAXROSTER?'<button class="ptile add" id="plAdd">+ Ajouter un joueur</button>':'');
-  replay(T);
+  T.innerHTML=App.players.map((p,i)=>{const s=ST.get(p.id),fg=favGame(s);
+    return '<button class="ptile" data-i="'+i+'" style="--c:'+p.color+'"><span class="top">'+avatar(p)+'<span class="nm">'+esc(p.name)+'</span></span>'+
+      '<span class="meta"><span><b>'+s.games+'</b> partie'+(s.games>1?'s':'')+'</span><span><b>'+s.wins+'</b> victoire'+(s.wins>1?'s':'')+'</span>'+(fg?'<span>Jeu préféré <b>'+GNAME[fg]+'</b></span>':'')+'</span></button>'}).join('');
+  replay(T);$('plNew').style.display=App.players.length<MAXROSTER?'':'none';
   T.querySelectorAll('.ptile[data-i]').forEach(b=>b.onclick=()=>openPlayer(App.players[+b.dataset.i].id));
-  const add=$('plAdd');if(add)add.onclick=()=>{const used=new Set(App.players.map(p=>p.color));const p={id:newId(),name:'Joueur '+(App.players.length+1),color:COLORS.find(c=>!used.has(c))||COLORS[0],active:activePlayers().length<MAXACTIVE};
-    App.players.push(p);savePlayers();openPlayer(p.id,true)};
 }
+$('plNew').onclick=()=>{if(App.players.length>=MAXROSTER)return;const p=newPlayer('',false);openPlayer(p.id,true)};
 function openPlayer(id,focus){
   curPlayer=App.players.find(p=>p.id===id);if(!curPlayer)return openPlayers();
   App.screen='player';hide('players');show('player');$('player').scrollTop=0;renderPlayer();
@@ -1982,14 +2014,16 @@ function openPlayer(id,focus){
 }
 function renderPlayer(){
   const p=curPlayer,s=ST.get(p.id);$('phead').style.setProperty('--c',p.color);$('player').style.setProperty('--c',p.color);
-  $('pdName').textContent=p.name;
+  $('pdName').textContent=p.name;$('pdAv').outerHTML=avatar(p,'big').replace('class="av big"','class="av big" id="pdAv"');
   $('pdSub').textContent=s.games?s.games+' partie'+(s.games>1?'s':'')+' · '+s.darts+' fléchettes lancées':'Pas encore de partie jouée';
-  const avg=s.forts?s.pts/s.forts:0;
-  const K=[['Parties',s.games,''],['Victoires',s.wins,s.games?pct(s.wins,s.games)+' % des parties':'en multijoueur'],['Niveaux réussis',s.fortsWon+' / '+s.forts,s.forts?pct(s.fortsWon,s.forts)+' %':''],
-    ['Étoiles',s.stars,s.forts?'sur '+s.forts*3+' possibles':''],['Moyenne par niveau',fmt(avg),'points'],['Fléchettes',fmt(s.darts),''],...Object.keys(GNAME).map(k=>['Record '+GNAME[k],fmt(s.best[k]||0),'points'])];
+  const fg=favGame(s),tr=s.darts?pct(s.T,s.darts):0;
+  const K=[['Parties',s.games,''],['Victoires',s.wins,s.games?pct(s.wins,s.games)+' % des parties':'en multijoueur'],['Jeu préféré',fg?GNAME[fg]:'–',fg?s.per[fg].n+' partie'+(s.per[fg].n>1?'s':''):''],
+    ['Fléchettes',fmt(s.darts),''],['Triples',tr+' %','des fléchettes'],['Ratés',s.darts?pct(s.miss,s.darts)+' %':'–','des fléchettes']];
   $('pdKpis').innerHTML=K.map(k=>'<div class="kpi"><div class="k">'+k[0]+'</div><div class="v">'+k[1]+'</div><div class="s">'+k[2]+'</div></div>').join('');
   const A=[['Simples',s.S],['Doubles',s.D],['Triples',s.T],['Bull 25',s.B],['Bull 50',s.DB],['Ratés',s.miss]];
   $('pdAcc').innerHTML=s.darts?A.map(a=>'<div class="barrow"><span>'+a[0]+'</span><span class="tr"><i data-w="'+pct(a[1],s.darts)+'"></i></span><span class="n">'+pct(a[1],s.darts)+' %</span></div>').join(''):'<div class="empty">Les stats apparaîtront après la première partie.</div>';
+  $('pdGames').innerHTML=Object.keys(GNAME).map(g=>{const q=s.per[g],c=(document.querySelector('[data-play="'+g+'"]')||{style:{getPropertyValue:()=>''}}).style.getPropertyValue('--c');
+    return '<div class="pg" style="--c:'+c+'"><div class="t">'+GNAME[g]+'</div><div class="r"><span>Parties</span><b>'+(q?q.n:0)+'</b></div><div class="r"><span>Victoires</span><b>'+(q?q.w:0)+'</b></div><div class="r"><span>Record</span><b>'+(q&&q.bm?esc(q.bm):(s.best[g]?fmt(s.best[g])+' pts':'–'))+'</b></div></div>'}).join('');
   requestAnimationFrame(()=>requestAnimationFrame(()=>$('pdAcc').querySelectorAll('i[data-w]').forEach(i=>i.style.width=i.dataset.w+'%')));
   let fav=0,fv=0;for(let n=1;n<=20;n++)if((s.sec[n]||0)>fv){fv=s.sec[n];fav=n}
   $('pdFav').textContent=fav?'Secteur favori : '+fav+' ('+fv+' touche'+(fv>1?'s':'')+')':'Aucune touche enregistrée';
@@ -1998,6 +2032,7 @@ function renderPlayer(){
     return '<div class="hrow"><span><span class="g">'+GNAME[h.g]+' · '+h.nf+' '+(UN[h.g]?UN[h.g][1]:'niveaux').replace(/s$/,h.nf>1?'s':'')+'</span><br><span class="d">'+d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'</span></span>'+
       '<span class="rk'+(h.n>1&&h.rk===1?' w':'')+'">'+(h.n>1?(h.rk===1?'1er':h.rk+'e')+' / '+h.n:'Solo')+'</span><span class="sc">'+fmt(h.sc)+'</span></div>'}).join(''):'<div class="empty">Aucune partie pour l’instant.</div>';
   $('pdInput').value=p.name;
+  $('pdAvs').innerHTML=['',...AVS].map(a=>'<button class="'+(a===(p.av||'')?'on':'')+'" data-a="'+a+'" aria-label="Avatar">'+(a||esc(p.name.trim().charAt(0).toUpperCase()||'?'))+'</button>').join('');
   $('pdSw').innerHTML=COLORS.map(c=>'<button class="sw'+(c===p.color?' on':'')+'" style="background:'+c+'" data-c="'+c+'" aria-label="Couleur"></button>').join('');
   const del=$('pdDel');del.disabled=App.players.length<2;disarm();
 }
@@ -2016,12 +2051,43 @@ let armT=0;
 function disarm(){clearTimeout(armT);for(const id of ['pdReset','pdDel']){const b=$(id);b.classList.remove('arm');b.textContent=id==='pdReset'?'Remettre les stats à zéro':'Supprimer le joueur'}}
 function arm(btn,label,fn){if(btn.classList.contains('arm')){disarm();fn();return}disarm();btn.classList.add('arm');btn.textContent=label;armT=setTimeout(disarm,3500)}
 $('pdInput').oninput=()=>{const v=$('pdInput').value.trim();curPlayer.name=v||'Joueur';$('pdName').textContent=curPlayer.name;savePlayers()};
+$('pdAvs').onclick=e=>{const b=e.target.closest('button');if(!b)return;curPlayer.av=b.dataset.a;savePlayers();renderPlayer()};
 $('pdSw').onclick=e=>{const b=e.target.closest('.sw');if(!b)return;curPlayer.color=b.dataset.c;savePlayers();renderPlayer()};
 $('pdReset').onclick=()=>arm($('pdReset'),'Confirmer la remise à zéro',()=>{ST.reset(curPlayer.id);renderPlayer();App.toast('','Stats remises à zéro')});
 $('pdDel').onclick=()=>{if(App.players.length<2)return;arm($('pdDel'),'Confirmer la suppression',()=>{const id=curPlayer.id;App.players=App.players.filter(p=>p.id!==id);ST.reset(id);activePlayers();savePlayers();openPlayers()})};
 $('openPlayers').onclick=openPlayers;
 $('plBack').onclick=goHome;
 $('pdBack').onclick=()=>{if(!curPlayer.name.trim()){curPlayer.name='Joueur';savePlayers()}openPlayers()};
+
+/* --- préparation d'une partie : joueurs et options --- */
+let suGame=null,suBackTo='home';
+const LENT={pirates:'Nombre de batailles',baseball:'Nombre de manches',slalom:'Nombre de manches',doigts:'Nombre de volées'};
+function openSetup(id){suGame=id;App.screen='setup';['home','players','player'].forEach(hide);
+  const c=document.querySelector('[data-play="'+id+'"]').style.getPropertyValue('--c');$('setup').style.setProperty('--c',c);$('suTitle').style.setProperty('--c',c);
+  $('suTitle').textContent=GNAME[id];renderSetup();show('setup');$('setup').scrollTop=0;replay($('suIn'));
+  const src=document.querySelector('[data-play="'+id+'"] canvas.art'),d=$('suArt');if(src){d.width=src.width;d.height=src.height;d.getContext('2d').drawImage(src,0,0)}}
+function renderSetup(){const id=suGame,m=GAMES[id],act=activePlayers();
+  $('suPlayers').innerHTML=App.players.map((p,i)=>{const k=act.indexOf(p);return '<button class="pk'+(k>=0?' on':'')+'" data-i="'+i+'" style="--c:'+p.color+'">'+avatar(p)+esc(p.name)+'<b class="ord">'+(k+1)+'</b></button>'}).join('');
+  $('suCount').textContent=act.length>1?act.length+' joueurs · dans l’ordre des numéros':'Solo';
+  $('suNew').parentNode.style.display=App.players.length<MAXROSTER?'':'none';
+  const O=$('suOpts');let h='';
+  if(m.duel){const L=duelPick(id);h='<div class="opt"><span class="lbl">'+(LENT[id]||'Durée')+'</span><div class="seg" data-k="len">'+m.lengths.map(l=>'<button data-v="'+l[1]+'" class="'+(l[1]===L?'on':'')+'">'+esc(l[0])+'</button>').join('')+'</div></div>';
+    if(id==='slalom')h+='<div class="hint">Nouveau parcours tiré au hasard à chaque partie.</div>';
+    if(id==='doigts')h+='<div class="hint">La main se pose au hasard à chaque volée.</div>'}
+  else{h='<div class="opt"><span class="lbl">Niveaux</span><div class="seg" data-k="mode"><button data-v="classic" class="'+(App.mode==='classic'?'on':'')+'">Classiques</button><button data-v="gen" class="'+(App.mode==='gen'?'on':'')+'">Générés</button></div></div>'+
+    '<div class="opt"><span class="lbl">Nombre de niveaux</span><div class="seg" data-k="n">'+[1,3,5,10].map(n=>'<button data-v="'+n+'" class="'+(n===App.forts?'on':'')+'">'+n+'</button>').join('')+'</div></div>'+
+    '<div class="hint">'+(App.mode==='gen'?'Des niveaux inédits à chaque partie, de plus en plus durs.':'Les niveaux dessinés à la main, du plus facile au plus dur.')+'</div>'}
+  O.innerHTML=h}
+$('suPlayers').onclick=e=>{const b=e.target.closest('.pk');if(!b)return;const p=App.players[+b.dataset.i];
+  if(p.active){if(activePlayers().length<=1)return App.toast('','Il faut au moins un joueur');p.active=false}
+  else{if(activePlayers().length>=MAXACTIVE)return App.toast('','8 joueurs maximum');p.active=true;p.ord=Date.now()}
+  savePlayers();renderSetup()};
+$('suOpts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.parentNode.dataset.k,v=b.dataset.v;
+  if(k==='len')store.set('len_'+suGame,+v);else if(k==='mode'){App.mode=v;store.set('mode',v)}else if(k==='n'){App.forts=+v;store.set('forts',+v)}renderSetup()};
+const suAdd=()=>{const i=$('suNew'),v=i.value.trim();if(!v){i.focus();return}if(App.players.length>=MAXROSTER)return;newPlayer(v,true);i.value='';renderSetup()};
+$('suAdd').onclick=suAdd;$('suNew').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();suAdd()}};
+$('suGo').onclick=()=>{audio();newSession(suGame)};
+$('suBack').onclick=goHome;$('suRules').onclick=()=>{audio();openRules(suGame)};
 
 /* --- session, forts et volées --- */
 function newSession(id){
@@ -2030,7 +2096,7 @@ function newSession(id){
   let levels;if(App.mode==='gen'){seed(sd);levels=Array.from({length:nF},(_,f)=>App.mod.gen(nF===1?.3:f/(nF-1),rnd))}else levels=pickForts(nF).map(i=>App.mod.LEVELS[i]);
   App.S={game:id,players:pl.map(p=>({...p})),levels,forts:levels,f:0,res:pl.map(()=>[]),seed:sd,
     states:[],vol:[],done:[],cur:0,start:0,lastFort:null,lastVol:null,pendingRetry:false};
-  ['home','players','player'].forEach(hide);['mFinal','mFort','mPause','band'].forEach(x=>$(x).classList.remove('on','out'));
+  ['home','players','player','setup'].forEach(hide);['mFinal','mFort','mPause','band'].forEach(x=>$(x).classList.remove('on','out'));
   show('hud');document.body.classList.add('ingame');$('hGuide').style.display=App.mod.hasGuide?'':'none';
   if(!ble.ok)$('tb').classList.add('on');resize();setupFort();showFortCard();
 }
@@ -2130,7 +2196,7 @@ $('nextPrompt').onclick=()=>{audio();goNext()};
 function finalScreen(){
   const S=App.S,multi=S.players.length>1;App.screen='final';App.shownAt=clock;hideScene('mFort');hideBand();
   const T=S.players.map((p,i)=>({p,i,t:S.res[i].reduce((a,r)=>a+(r?r.score:0),0),st:S.res[i].reduce((a,r)=>a+(r?r.stars:0),0)})).sort((a,b)=>b.t-a.t);
-  let prevBest=0;T.forEach((x,k)=>{const rk=T.findIndex(y=>y.t===x.t)+1;const s=ST.get(x.p.id);if(k===0)prevBest=s.best[S.game]||0;ST.game(x.p.id,S.game,x.t,rk,S.players.length,S.levels.length)});
+  let prevBest=0;T.forEach((x,k)=>{const rk=T.findIndex(y=>y.t===x.t)+1;const s=ST.get(x.p.id);if(k===0)prevBest=s.best[S.game]||0;ST.game(x.p.id,S.game,x.t,rk,S.players.length,S.levels.length,x.t,fmt(x.t)+' pts')});
   const w=T[0],rec=w.t>prevBest;
   $('rBand').style.setProperty('--c',w.p.color);
   $('rFor').textContent=GNAME[S.game]+' · '+S.levels.length+' '+UP().replace(/s$/,S.levels.length>1?'s':'');
@@ -2145,14 +2211,15 @@ function finalScreen(){
 function goHome(){
   if(App.S&&App.screen!=='final')ST.save();
   App.mod=null;App.S=null;App.screen='home';['mFinal','mPause','mFort','band'].forEach(x=>$(x).classList.remove('on','out'));
-  ['players','player'].forEach(hide);hide('hud');document.body.classList.remove('ingame');$('tb').classList.remove('on');LED.clear();renderHome();show('home');replay($('homeIn'));resize()}
+  ['players','player','setup'].forEach(hide);hide('hud');document.body.classList.remove('ingame');$('tb').classList.remove('on');LED.clear();renderHome();show('home');replay($('homeIn'));resize()}
 
 App.vd=0;
 App.dart=h=>{
   audio();
   if(h.btn){
     if(clock-App.shownAt<.5)return;
-    if(App.screen==='fort'&&App.fortDefault)App.fortDefault();
+    if(App.screen==='setup')$('suGo').click();
+    else if(App.screen==='fort'&&App.fortDefault)App.fortDefault();
     else if(App.screen==='wait')goNext();
     else if(App.screen==='final'&&App.resultDefault)App.resultDefault();
     return}
@@ -2191,10 +2258,12 @@ let duelLen=null;
 function newDuel(id){
   App.mod=GAMES[id];const pl=activePlayers();
   App.S={game:id,duel:true,players:pl.map(p=>({...p})),cur:0,done:[],res:[],len:0};
-  ['home','players','player'].forEach(hide);['mFinal','mFort','mPause','band'].forEach(x=>$(x).classList.remove('on','out'));
+  ['home','players','player','setup'].forEach(hide);['mFinal','mFort','mPause','band'].forEach(x=>$(x).classList.remove('on','out'));
   show('hud');document.body.classList.add('ingame');$('hGuide').style.display=App.mod.hasGuide?'':'none';
-  if(!ble.ok)$('tb').classList.add('on');resize();showDuelIntro();
+  if(!ble.ok)$('tb').classList.add('on');resize();
+  const L=duelPick(id);seed((Math.random()*1e9)|0);App.mod.newMatch(App.S.players,L);App.S.len=L;App.screen='fort';updHud(true);announce(duelBand,beginDuelTurn);
 }
+function duelPick(id){const m=GAMES[id],v=store.get('len_'+id,m.lengths[Math.min(1,m.lengths.length-1)][1]);return m.lengths.some(l=>l[1]===v)?v:m.lengths[Math.min(1,m.lengths.length-1)][1]}
 function showDuelIntro(){
   const mod=App.mod,S=App.S;App.screen='fort';App.shownAt=clock;LED.clear();
   if(duelLen==null||!mod.lengths.some(l=>l[1]===duelLen[id()]))duelLen=Object.assign(duelLen||{},{[id()]:store.get('len_'+id(),mod.lengths[1][1])});
@@ -2229,7 +2298,7 @@ function endDuelTurn(){const r=App.mod.endTurn();ST.save();if(r==='over'){App.sc
 function duelFinal(){
   const S=App.S,mod=App.mod,multi=S.players.length>1;App.screen='final';App.shownAt=clock;hideBand();
   const R=mod.results();
-  R.forEach(x=>{const rk=R.findIndex(y=>y.score===x.score)+1;ST.game(S.players[x.i].id,S.game,x.v,rk,S.players.length,S.len)});
+  R.forEach(x=>{const rk=R.findIndex(y=>y.score===x.score)+1;ST.game(S.players[x.i].id,S.game,x.v,rk,S.players.length,S.len,x.score,x.main)});
   const w=R[0],wp=S.players[w.i];
   $('rBand').style.setProperty('--c',wp.color);$('rFor').textContent=mod.name+' · '+mod.lenLabel(S.len);$('rLine').textContent='';
   $('rTitle').textContent=wp.name;$('rSub').innerHTML=(multi?'<b>remporte la partie</b>':'<b>partie terminée</b>')+'<span>'+esc(w.main)+'</span><span>'+esc(w.sub)+'</span>';
