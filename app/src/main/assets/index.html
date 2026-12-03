@@ -1464,10 +1464,10 @@ const BASEBALL=(()=>{
       else l=h.m>=2?[h.n,nb(h.n,-1),nb(h.n,1)]:[h.n];
       guard(l,defender());SFX.tick();App.toast((h.m===3?'T':h.m===2?'D':'')+(h.n===25?(h.m===2?'50':'25'):h.n),'Gardé : '+l.join(', '));return true}
     let o;
-    if(h.n===0)o={k:'K'};else if(h.n===25)o={k:'H',b:4,bonus:h.m===2?1:0,n:20};
+    if(h.n===0)o=h.bullOff?{k:'P'}:{k:'K'};else if(h.n===25)o={k:'H',b:4,bonus:h.m===2?1:0,n:20};
     else if(M_.guards.has(h.n))o={k:'C',n:h.n};else o={k:'H',b:h.m,n:h.n};
     M_.q.push(o);
-    App.toast(h.n===0?'Raté':h.n===25?(h.m===2?'50':'25'):(h.m===3?'T':h.m===2?'D':'')+h.n,o.k==='K'?'Prise, retiré':o.k==='C'?'Attrapé !':o.b>=4?'Home run !':o.b===3?'Triple !':o.b===2?'Double !':'Coup sûr');
+    App.toast(h.bullOff?'Bull':h.n===0?'Raté':h.n===25?(h.m===2?'50':'25'):(h.m===3?'T':h.m===2?'D':'')+h.n,o.k==='K'?'Prise, retiré':o.k==='P'?'Attrapé par le lanceur':o.k==='C'?'Attrapé !':o.b>=4?'Home run !':o.b===3?'Triple !':o.b===2?'Double !':'Coup sûr');
     return true;
   }
   function basePos(p){const seg=Math.min(3,Math.floor(p)),f=p-seg,a=BASES[seg],b=BASES[(seg+1)%4];return {x:lerp(a.x,b.x,f),y:lerp(a.y,b.y,f)}}
@@ -1481,6 +1481,7 @@ const BASEBALL=(()=>{
       if(b>=4){M_.crowd=2.5;for(let i=0;i<5;i++)setTimeout(()=>{if(!M_)return;const fx=400+M()*800,fy=130+M()*120;for(let j=0;j<30;j++){const a=M()*6.28,v=2+M()*5;FX.parts.push({ty:'spark',x:fx,y:fy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,s:3,c:pickR(M,['#ffb020','#ff5d73','#4da3ff','#3ecf8e','#fff']),life:1.2})}SFX.pop()},300+i*260)}
       if(o.bonus){M_.runs[batter()]+=o.bonus;FX.texts.push({x:800,y:300,t:'+'+o.bonus+' bonus',life:1.6,big:true})}
       FX.texts.push({x:800,y:430,t:b>=4?'HOME RUN':b===3?'TRIPLE':b===2?'DOUBLE':'COUP SÛR',life:1.4,big:true});SFX.bat();if(b>=4)SFX.cheer(1.2);else if(b>=2)SFX.cheer(.5)}
+    else if(o.k==='P'){M_.ball={S:S0,P:{x:MOUND.x,y:MOUND.y-40},u:0,T:28,h:70};FX.texts.push({x:800,y:430,t:'ATTRAPÉ PAR LE LANCEUR',life:1.5,big:true});SFX.bat();setTimeout(()=>{try{SFX.glove()}catch(e){}},460)}
     else if(o.k==='C'){const sp=SPOT[o.n];M_.ball={S:S0,P:{x:sp.x,y:sp.y-10},u:0,T:46,h:sp.far?220:30};M_.catchAt=o.n;FX.texts.push({x:800,y:430,t:'ATTRAPÉ',life:1.4,big:true});SFX.bat()}
     else{FX.texts.push({x:800,y:430,t:'PRISE · RETIRÉ',life:1.3,big:true});SFX.glove();setTimeout(()=>{try{SFX.groan()}catch(e){}},250)}
   }
@@ -1901,15 +1902,21 @@ const DOIGTS=(()=>{
   }
   function boardShadow(X){const g=X.createRadialGradient(CX+10,CY+16,R*1.05,CX+10,CY+16,R*1.42);g.addColorStop(0,'rgba(0,0,0,.6)');g.addColorStop(1,'rgba(0,0,0,0)');X.fillStyle=g;X.beginPath();X.arc(CX+10,CY+16,R*1.42,0,7);X.fill()}
   // décor fixe (fond, comptoir, cible, cases colorées) dessiné une fois dans un calque, recalculé seulement s'il change
-  let LY=null,LK='',LC=null;
+  let LY=null,LK='',LC=null,HP=null;
   function layer(vx0,vy0,vw,vh){const ov=!M_.hand.from&&covCache?covCache:null,key=[cv.width,cv.height,view.s,view.ox,view.oy,okI(DI.bg),okI(DI.sisal),!!BC].join('|');
     if(LY&&LK===key&&LC===ov)return LY;LY=LY||document.createElement('canvas');if(LY.width!==cv.width||LY.height!==cv.height){LY.width=cv.width;LY.height=cv.height}
     const X=LY.getContext('2d');X.setTransform(1,0,0,1,0,0);X.fillStyle='#120a06';X.fillRect(0,0,LY.width,LY.height);X.setTransform(view.s,0,0,view.s,view.ox,view.oy);
     decor(X,drawBg(X,vx0-20,vy0-20,vw+40,vh+40));const b=boardCanvas();X.drawImage(b,CX-b.width/2,CY-b.height/2);
-    if(ov)for(const k in ov){const c=ov[k];if(c.st==='free')continue;
-      X.fillStyle=c.st==='hand'?'rgba(255,40,40,.42)':c.st==='x3'?'rgba(255,200,0,.55)':'rgba(255,230,120,.3)';X.beginPath();
-      if(c.o.r==='B'||c.o.r==='DB'){X.arc(CX,CY,RING[c.o.r][1]*R,0,7);if(c.o.r==='B')X.arc(CX,CY,RING.B[0]*R,0,7,true)}
-      else{const a0=(c.o.i*18-9-90)*Math.PI/180,a1=a0+18*Math.PI/180,rg=RING[c.o.r];X.arc(CX,CY,rg[1]*R,a0,a1);X.arc(CX,CY,rg[0]*R,a1,a0,true);X.closePath()}X.fill()}
+    if(ov){// lisible pour les daltoniens : main = zone sombre hachurée, ×2 = bleu, ×3 = jaune vif, avec le chiffre écrit
+      if(!HP){HP=document.createElement('canvas');HP.width=HP.height=14;const h=HP.getContext('2d');h.strokeStyle='rgba(255,255,255,.55)';h.lineWidth=2.2;h.beginPath();h.moveTo(-2,16);h.lineTo(16,-2);h.moveTo(-2,2);h.lineTo(2,-2);h.moveTo(12,16);h.lineTo(16,12);h.stroke()}
+      const hatch=X.createPattern(HP,'repeat'),labels=[];
+      for(const k in ov){const c=ov[k];if(c.st==='free')continue;X.beginPath();let lx,ly,fs;
+        if(c.o.r==='B'||c.o.r==='DB'){X.arc(CX,CY,RING[c.o.r][1]*R,0,7);if(c.o.r==='B')X.arc(CX,CY,RING.B[0]*R,0,7,true);lx=CX;ly=c.o.r==='DB'?CY:CY-(RING.B[0]+RING.B[1])/2*R;fs=c.o.r==='DB'?22:20}
+        else{const a0=(c.o.i*18-9-90)*Math.PI/180,a1=a0+18*Math.PI/180,rg=RING[c.o.r],am=(c.o.i*18-90)*Math.PI/180,rm=(rg[0]+rg[1])/2*R;X.arc(CX,CY,rg[1]*R,a0,a1);X.arc(CX,CY,rg[0]*R,a1,a0,true);X.closePath();
+          lx=CX+Math.cos(am)*rm;ly=CY+Math.sin(am)*rm;fs=Math.max(22,Math.min(36,(rg[1]-rg[0])*R*.7,rm*.16))}
+        if(c.st==='hand'){X.fillStyle='rgba(10,10,14,.55)';X.fill();X.fillStyle=hatch;X.fill()}
+        else{X.fillStyle=c.st==='x3'?'rgba(255,226,0,.78)':'rgba(40,150,255,.62)';X.fill();X.strokeStyle='#fff';X.lineWidth=2;X.stroke();labels.push([lx,ly,fs,c.st])}}
+      X.textAlign='center';X.textBaseline='middle';for(const [x,y,f,st] of labels){X.font='900 '+f+'px Inter,system-ui,sans-serif';const t=st==='x3'?'×3':'×2';X.lineWidth=Math.max(3,f*.22);X.strokeStyle=st==='x3'?'rgba(255,255,255,.9)':'rgba(0,0,0,.75)';X.strokeText(t,x,y);X.fillStyle=st==='x3'?'#111':'#fff';X.fillText(t,x,y)}}
     LK=key;LC=ov;return LY}
   function render(){
     const sh=(M()-.5)*FX.shake,vx0=-view.ox/view.s,vw=cv.width/view.s,vy0=-view.oy/view.s,vh=cv.height/view.s;
@@ -1981,7 +1988,7 @@ const RULES={
   siege:['Le fort est vu de côté. Chaque bloc porte un numéro : touche ce numéro sur la cible pour tirer dessus.','Double et triple frappent plus fort. Bull 25 : deux bombes tombent au hasard sur le fort. Bull 50 : un météore s’abat sur le plus gros gobelin. Les barils explosent et emportent tout autour.','Objectif : éliminer tous les gobelins avec 9 fléchettes (3 volées).','Fort réussi : 5 000 points + 1 000 par fléchette restante. Sinon, des points selon les dégâts.'],
   breche:['Le fort est vu de face et la cible est posée dessus : chaque numéro vise une partie du fort, le centre de la cible vise le centre du fort.','Plus tu touches loin du centre, plus le tir part vers le bord du fort. Double et triple frappent plus fort, le bull explose au centre.','Objectif : atteindre le pourcentage de destruction demandé avec 9 fléchettes (3 volées).','Fort réussi : 5 000 points + 1 000 par fléchette restante.'],
   pirates:['Un navire à la fois, chacun le sien. La cible est posée sur le navire.','Dégâts : simple 1, double 2, triple 3, bull 4, bull 50 : 6. Les deux points faibles (en rouge, allumés sur la cible) font double dégât.','Navire coulé : le suivant est plus gros. Pas coulé en 3 volées : il s’échappe et un autre arrive.','À plusieurs, chacun avance à son rythme. Le plus de navires coulés gagne (égalité : les dégâts).'],
-  doigts:['Un fêtard a posé sa main sur la cible. Les secteurs sous sa main sont allumés sur la cible.','Chaque fléchette rapporte sa valeur (double, triple, bull compris).','Les cases sous la main sont en rouge : y tirer, c’est −50. Cases jaunes au bord d’un doigt : ×2. Cases dorées entre deux doigts : ×3.','La main change de place à chaque volée et s’avance de plus en plus. Le plus de points gagne.'],
+  doigts:['Un fêtard a posé sa main sur la cible. Les secteurs sous sa main sont allumés sur la cible.','Chaque fléchette rapporte sa valeur (double, triple, bull compris).','Cases sombres hachurées sous la main : y tirer, c’est −50. Cases bleues « ×2 » au bord d’un doigt. Cases jaunes « ×3 » entre deux doigts.','La main change de place à chaque volée et s’avance de plus en plus. Le plus de points gagne.'],
   slalom:['Une fléchette = une porte. Touche le numéro de la porte pour la passer.','Simple, double ou triple : plus l’anneau est petit, plus tu vas vite. Le bull compte comme un raté.','Un numéro voisin frôle la porte (temps perdu). Ailleurs : porte manquée, +2 secondes.','Les autres concurrents apparaissent en fantôme, là où ils étaient au même chrono que toi : va plus vite pour les dépasser. Le meilleur temps total gagne.'],
   baseball:['Défense : 3 fléchettes. Chaque numéro touché place un défenseur. Double ou triple : le numéro et ses deux voisins. Bull : des défenseurs au hasard.','Attaque : 3 fléchettes. Numéro libre : coup sûr, double (anneau double) ou triple (anneau triple). Bull : home run (+1 au 50). Numéro gardé : attrapé. Raté : retiré.','Chacun défend contre le joueur suivant, puis chacun attaque. Les numéros gardés s’allument sur la cible.','En solo, l’équipe adverse défend. Le plus de points gagne.']};
 document.querySelectorAll('.ginfo').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();audio();openRules(b.closest('[data-play]').dataset.play)});
@@ -2079,7 +2086,7 @@ function renderSetup(){const id=suGame,m=GAMES[id],act=activePlayers();
   else{h='<div class="opt"><span class="lbl">Niveaux</span><div class="seg" data-k="mode"><button data-v="classic" class="'+(App.mode==='classic'?'on':'')+'">Classiques</button><button data-v="gen" class="'+(App.mode==='gen'?'on':'')+'">Générés</button></div></div>'+
     '<div class="opt"><span class="lbl">Nombre de niveaux</span><div class="seg" data-k="n">'+[1,3,5,10].map(n=>'<button data-v="'+n+'" class="'+(n===App.forts?'on':'')+'">'+n+'</button>').join('')+'</div></div>'+
     '<div class="hint">'+(App.mode==='gen'?'Des niveaux inédits à chaque partie, de plus en plus durs.':'Les niveaux dessinés à la main, du plus facile au plus dur.')+'</div>'}
-  if(BULL[id]){const o=store.get('bull_'+id,'all'),L=BULL[id];h+='<div class="opt"><span class="lbl">'+(id==='baseball'?'Home run au bull':'Bull (salve et météore)')+'</span><div class="seg" data-k="bull">'+['all','db','off'].map((v,i)=>'<button data-v="'+v+'" class="'+(v===o?'on':'')+'">'+L[i]+'</button>').join('')+'</div></div>'+(o!=='all'?'<div class="hint">'+(o==='db'?'Le bull simple':'Le bull')+' compte comme une fléchette ratée.</div>':'')}
+  if(BULL[id]){const o=store.get('bull_'+id,'all'),L=BULL[id];h+='<div class="opt"><span class="lbl">'+(id==='baseball'?'Home run au bull':'Bull (salve et météore)')+'</span><div class="seg" data-k="bull">'+['all','db','off'].map((v,i)=>'<button data-v="'+v+'" class="'+(v===o?'on':'')+'">'+L[i]+'</button>').join('')+'</div></div>'+(o!=='all'?'<div class="hint">'+(o==='db'?'Le bull simple':'Le bull')+(id==='baseball'?' : balle attrapée par le lanceur.':' compte comme une fléchette ratée.')+'</div>':'')}
   O.innerHTML=h}
 $('suPlayers').onclick=e=>{const b=e.target.closest('.pk');if(!b)return;const p=App.players[+b.dataset.i];
   if(p.active){if(activePlayers().length<=1)return App.toast('','Il faut au moins un joueur');p.active=false}
@@ -2227,7 +2234,7 @@ App.dart=h=>{
     else if(App.screen==='final'&&App.resultDefault)App.resultDefault();
     return}
   if(App.screen!=='play'||App.paused)return;
-  if(h.n===25&&BULL[App.S.game]){const o=store.get('bull_'+App.S.game,'all');if(o==='off'||(o==='db'&&h.m!==2))h={n:0,m:0}}
+  if(h.n===25&&BULL[App.S.game]){const o=store.get('bull_'+App.S.game,'all');if(o==='off'||(o==='db'&&h.m!==2))h={n:0,m:0,bullOff:1}}
   if(App.mod.dart(h)){ST.dart(App.S.players[App.S.cur].id,h);LED.hit(h);ledRefresh(1500);App.vd++;updHud(true);drawTB();
     if(App.vd>=3&&App.screen==='play'){App.screen='settle';App.settleAt=clock;if(App.S.duel&&App.mod.settle)App.mod.settle()}}
 };
