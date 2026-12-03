@@ -554,12 +554,14 @@ const NB=window.AndroidBLE||null;
 function b64(bytes){let s='';for(const x of bytes)s+=String.fromCharCode(x);return btoa(s)}
 function bleSend(bytes){if(NB){if(!ble.ok)return;ble.q=ble.q.then(async()=>{try{NB.write(b64(bytes))}catch(e){}await new Promise(r=>setTimeout(r,40))});return}
   if(!ble.ok||!ble.wr)return;ble.q=ble.q.then(async()=>{try{if(ble.wr.properties.writeWithoutResponse)await ble.wr.writeValueWithoutResponse(bytes);else await ble.wr.writeValue(bytes)}catch(e){}await new Promise(r=>setTimeout(r,40))})}
-const LED={numbers(l){const c=new Uint8Array(20);l.forEach(n=>{if(n>=1&&n<=20)c[n-1]=5});bleSend(c)},clear(){bleSend(new Uint8Array(20))},
+const LED={numbers(l){const c=new Uint8Array(20);l.forEach(n=>{if(n>=1&&n<=20)c[n-1]=5});bleSend(c)},clear(){ledKey='';bleSend(new Uint8Array(20))},
   blink(r,g,b,d=25){const c=new Uint8Array(16);c[0]=23;c[1]=r;c[2]=g;c[3]=b;c[12]=d;c[15]=1;bleSend(c)},
   hit(h){if(h.n===25)return LED.blink(255,80,0,25);if(!(h.n>=1&&h.n<=20))return;const col=h.m===3?[255,200,0]:h.m===2?[0,255,0]:[255,0,0];const c=new Uint8Array(16);c[0]=Math.max(1,Math.min(3,h.m));c[1]=col[0];c[2]=col[1];c[3]=col[2];c[10]=LEDPOS[h.n];c[12]=20;bleSend(c)},
   wave(){const c=new Uint8Array(16);c[0]=17;c[1]=255;c[2]=176;c[3]=32;c[4]=255;c[5]=40;c[6]=0;c[10]=16;c[12]=5;bleSend(c)}};
-let ledTimer=0;
-function ledRefresh(delay=0){clearTimeout(ledTimer);ledTimer=setTimeout(()=>{if(App.mod&&App.screen==='play')LED.numbers(App.mod.leds());else LED.clear()},delay)}
+let ledTimer=0,ledKey='',ledPend=false;
+function ledRefresh(delay=0){clearTimeout(ledTimer);ledPend=true;ledTimer=setTimeout(()=>{ledPend=false;if(App.mod&&App.screen==='play'){const l=App.mod.leds();ledKey=l.join(',');LED.numbers(l)}else{ledKey='';LED.clear()}},delay)}
+// si les cibles changent en cours de volée (nouveau bateau, nouveau bloc…), on met à jour les LED
+window.__led=()=>ledKey;setInterval(()=>{try{if(ledPend||!App.mod||App.screen!=='play')return;const l=App.mod.leds()||[],k=l.join(',');if(k!==ledKey){ledKey=k;LED.numbers(l)}}catch(e){}},400);
 async function bleConnect(){
   audio();$('err').textContent='';
   if(NB){if(ble.ok)return;$('btTxt').textContent='Recherche de la Granboard…';NB.connect();return}
@@ -1383,12 +1385,11 @@ const PIRATES=(()=>{
     // guide : numéros autour du navire + points faibles
     {const busy=M_.shots.length||M_.t-M_.lastShot<1.6;M_.gA=(M_.gA==null?1:M_.gA)+((busy?.12:1)-(M_.gA==null?1:M_.gA))*.15}
     if(s.hp>0&&!M_.anim&&s.shown){ctx.save();ctx.globalAlpha=M_.gA;
-      if(App.guide){ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=1.2;ctx.setLineDash([5,7]);
-        for(let i=0;i<20;i++){const a=(i*18+9)*Math.PI/180,p0=toScreen(local(a,.1),G),p1=toScreen(local(a,1),G);ctx.beginPath();ctx.moveTo(p0.x,p0.y);ctx.lineTo(p1.x,p1.y);ctx.stroke()}
-        for(const r of [.45,.6,.86,1]){const c=[0,1,2,3].map(k=>toScreen({x:(k%3?1:-1)*BX*r,y:-BY+(k<2?-1:1)*BY*r},G));ctx.beginPath();ctx.moveTo(c[0].x,c[0].y);ctx.lineTo(c[1].x,c[1].y);ctx.lineTo(c[2].x,c[2].y);ctx.lineTo(c[3].x,c[3].y);ctx.closePath();ctx.stroke()}
-        ctx.setLineDash([])}
+      if(App.guide){const path=()=>{ctx.beginPath();for(let i=0;i<20;i++){const a=(i*18+9)*Math.PI/180,p0=toScreen(local(a,.1),G),p1=toScreen(local(a,1),G);ctx.moveTo(p0.x,p0.y);ctx.lineTo(p1.x,p1.y)}
+          for(const r of [.45,.6,.86,1]){const c=[0,1,2,3].map(k=>toScreen({x:(k%3?1:-1)*BX*r,y:-BY+(k<2?-1:1)*BY*r},G));ctx.moveTo(c[0].x,c[0].y);ctx.lineTo(c[1].x,c[1].y);ctx.lineTo(c[2].x,c[2].y);ctx.lineTo(c[3].x,c[3].y);ctx.closePath()}};
+        path();ctx.strokeStyle='rgba(0,0,0,.45)';ctx.lineWidth=4.5;ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.setLineDash([9,6]);ctx.stroke();ctx.setLineDash([])}
       ORDER.forEach((n,i)=>{const a=i*18*Math.PI/180,p=toScreen(local(a,1),G),c=toScreen({x:0,y:-BY},G),dx=p.x-c.x,dy=p.y-c.y,l=Math.hypot(dx,dy)||1,w=s.weak.includes(n);
-        badge(p.x+dx/l*26,p.y+dy/l*26,n,w?'#ff5d73':'rgba(233,236,239,.85)',w?19:15)});
+        badge(p.x+dx/l*26,p.y+dy/l*26,n,w?'#ff5d73':'#e9ecef',w?20:17)});
       for(const n of s.weak){const i=ORDER.indexOf(n),p=toScreen(local(i*18*Math.PI/180,.6),G),pr=20+Math.sin(clock*5)*4;
         ctx.strokeStyle='#ff5d73';ctx.lineWidth=4;ctx.beginPath();ctx.arc(p.x,p.y,pr,0,7);ctx.stroke();ctx.beginPath();ctx.moveTo(p.x-pr-8,p.y);ctx.lineTo(p.x+pr+8,p.y);ctx.moveTo(p.x,p.y-pr-8);ctx.lineTo(p.x,p.y+pr+8);ctx.stroke();
         ctx.fillStyle='rgba(255,93,115,.25)';ctx.beginPath();ctx.arc(p.x,p.y,pr,0,7);ctx.fill()}
@@ -2061,6 +2062,7 @@ $('pdBack').onclick=()=>{if(!curPlayer.name.trim()){curPlayer.name='Joueur';save
 
 /* --- préparation d'une partie : joueurs et options --- */
 let suGame=null,suBackTo='home';
+const BULL={baseball:['Bull et double bull = home run','Double bull seulement','Aucun'],siege:['Bull et double bull','Double bull seulement','Aucun'],breche:['Bull et double bull','Double bull seulement','Aucun']};
 const LENT={pirates:'Nombre de batailles',baseball:'Nombre de manches',slalom:'Nombre de manches',doigts:'Nombre de volées'};
 function openSetup(id){suGame=id;App.screen='setup';['home','players','player'].forEach(hide);
   const c=document.querySelector('[data-play="'+id+'"]').style.getPropertyValue('--c');$('setup').style.setProperty('--c',c);$('suTitle').style.setProperty('--c',c);
@@ -2077,13 +2079,14 @@ function renderSetup(){const id=suGame,m=GAMES[id],act=activePlayers();
   else{h='<div class="opt"><span class="lbl">Niveaux</span><div class="seg" data-k="mode"><button data-v="classic" class="'+(App.mode==='classic'?'on':'')+'">Classiques</button><button data-v="gen" class="'+(App.mode==='gen'?'on':'')+'">Générés</button></div></div>'+
     '<div class="opt"><span class="lbl">Nombre de niveaux</span><div class="seg" data-k="n">'+[1,3,5,10].map(n=>'<button data-v="'+n+'" class="'+(n===App.forts?'on':'')+'">'+n+'</button>').join('')+'</div></div>'+
     '<div class="hint">'+(App.mode==='gen'?'Des niveaux inédits à chaque partie, de plus en plus durs.':'Les niveaux dessinés à la main, du plus facile au plus dur.')+'</div>'}
+  if(BULL[id]){const o=store.get('bull_'+id,'all'),L=BULL[id];h+='<div class="opt"><span class="lbl">'+(id==='baseball'?'Home run au bull':'Bull (salve et météore)')+'</span><div class="seg" data-k="bull">'+['all','db','off'].map((v,i)=>'<button data-v="'+v+'" class="'+(v===o?'on':'')+'">'+L[i]+'</button>').join('')+'</div></div>'+(o!=='all'?'<div class="hint">'+(o==='db'?'Le bull simple':'Le bull')+' compte comme une fléchette ratée.</div>':'')}
   O.innerHTML=h}
 $('suPlayers').onclick=e=>{const b=e.target.closest('.pk');if(!b)return;const p=App.players[+b.dataset.i];
   if(p.active){if(activePlayers().length<=1)return App.toast('','Il faut au moins un joueur');p.active=false}
   else{if(activePlayers().length>=MAXACTIVE)return App.toast('','8 joueurs maximum');p.active=true;p.ord=Date.now()}
   savePlayers();renderSetup()};
 $('suOpts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.parentNode.dataset.k,v=b.dataset.v;
-  if(k==='len')store.set('len_'+suGame,+v);else if(k==='mode'){App.mode=v;store.set('mode',v)}else if(k==='n'){App.forts=+v;store.set('forts',+v)}renderSetup()};
+  if(k==='len')store.set('len_'+suGame,+v);else if(k==='bull')store.set('bull_'+suGame,v);else if(k==='mode'){App.mode=v;store.set('mode',v)}else if(k==='n'){App.forts=+v;store.set('forts',+v)}renderSetup()};
 const suAdd=()=>{const i=$('suNew'),v=i.value.trim();if(!v){i.focus();return}if(App.players.length>=MAXROSTER)return;newPlayer(v,true);i.value='';renderSetup()};
 $('suAdd').onclick=suAdd;$('suNew').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();suAdd()}};
 $('suGo').onclick=()=>{audio();newSession(suGame)};
@@ -2224,6 +2227,7 @@ App.dart=h=>{
     else if(App.screen==='final'&&App.resultDefault)App.resultDefault();
     return}
   if(App.screen!=='play'||App.paused)return;
+  if(h.n===25&&BULL[App.S.game]){const o=store.get('bull_'+App.S.game,'all');if(o==='off'||(o==='db'&&h.m!==2))h={n:0,m:0}}
   if(App.mod.dart(h)){ST.dart(App.S.players[App.S.cur].id,h);LED.hit(h);ledRefresh(1500);App.vd++;updHud(true);drawTB();
     if(App.vd>=3&&App.screen==='play'){App.screen='settle';App.settleAt=clock;if(App.S.duel&&App.mod.settle)App.mod.settle()}}
 };
@@ -2403,7 +2407,8 @@ function drawArt(){
 }
 
 /* --- boucle --- */
-function resize(){dpr=Math.min(2,window.devicePixelRatio||1);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;const hud=$('hud'),T=hud.classList.contains('on')?hud.offsetHeight*dpr:0,AH=cv.height-T,s=Math.min(cv.width/W,AH/H);view={s,ox:(cv.width-W*s)/2,oy:T+(AH-H*s)/2}}
+const IS_TV=/\bAFT|Android TV|AndroidTV|BRAVIA|GoogleTV/i.test(navigator.userAgent);
+function resize(){dpr=Math.min(2,window.devicePixelRatio||1,(IS_TV?1280:2400)/Math.max(1,innerWidth));cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;const hud=$('hud'),T=hud.classList.contains('on')?hud.offsetHeight*dpr:0,AH=cv.height-T,s=Math.min(cv.width/W,AH/H);view={s,ox:(cv.width-W*s)/2,oy:T+(AH-H*s)/2}}
 addEventListener('resize',resize);
 let last=performance.now(),acc=0,hudT=0;
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(50,now-last);last=now;clock+=dt/1000;
