@@ -352,8 +352,8 @@ body.kbnav .btn.kfocus::before{filter:brightness(1.25)}
     </button>
     <button class="gcard" data-play="bestiaire" style="--c:#e8590c">
       <span class="gart"><canvas class="art" id="art7" width="640" height="280"></canvas><span class="gtop"></span><span class="ginfo" role="button" tabindex="0" aria-label="Règles">i</span>
-      <span class="slab gtitle">Bestiaire</span></span>
-      <span class="gbody"><span class="gdesc">En équipe contre les monstres des mythes · allez le plus loin possible</span><span class="btn sm go">Jouer</span></span>
+      <span class="slab gtitle">Donjon</span></span>
+      <span class="gbody"><span class="gdesc">En équipe, salle après salle · allez le plus loin possible</span><span class="btn sm go">Jouer</span></span>
     </button>
   </div>
   <div id="err"></div>
@@ -1945,151 +1945,155 @@ const DOIGTS=(()=>{
     unit:v=>v+' pts',settle(){M_.phase='settle'},hasGuide:false,__dbg:{M:()=>M_,handGeom,handDist,samples}};
 })();
 
-/* ===================== BESTIAIRE (coop, hack & slash) ===================== */
+/* ===================== DONJON (coop, tour par tour, vue à la 1re personne) ===================== */
 const BESTIAIRE=(()=>{
   const BA={},BI={};for(const k in BA){const im=new Image();im.src=BA[k];BI[k]=im}
   const okI=im=>im&&im.complete&&im.naturalWidth>0;
-  // hp : points de vie, atk : dégâts d'un coup, per : secondes pour remplir la jauge, A/H : nombre de cases attaque / soin
+  // hp, atk : dégâts d'un coup, spd : vitesse (un joueur = 10)
   const MON={
-    harpie:{nom:'Harpie',hp:50,atk:5,per:4.5,A:9,H:5,c:'#8d6e63',pw:'Rapide',bio:0},
-    kappa:{nom:'Kappa',hp:70,atk:7,per:6.5,A:8,H:5,c:'#2e9e6b',pw:'Se soigne en frappant',bio:0},
-    banshee:{nom:'Banshee',hp:60,atk:7,per:6,A:8,H:6,c:'#b8c7d9',pw:'Cri : vos soins réduits de moitié',bio:1},
-    minotaure:{nom:'Minotaure',hp:110,atk:17,per:11,A:9,H:5,c:'#7a4a2a',pw:'Charge : un coup sur trois double',bio:2},
-    hydre:{nom:'Hydre',hp:200,atk:11,per:8,A:8,H:5,c:'#3f8f3a',pw:'Régénère sans cesse',boss:1,bio:1},
-    meduse:{nom:'Méduse',hp:90,atk:9,per:8,A:8,H:6,c:'#6fa86a',pw:'Pétrifie une case soin à chaque coup',bio:2},
-    cerbere:{nom:'Cerbère',hp:100,atk:5,per:8.5,A:9,H:5,c:'#5a2b2b',pw:'Trois morsures d’affilée',bio:3},
-    wendigo:{nom:'Wendigo',hp:90,atk:10,per:7,A:8,H:5,c:'#a39b8b',pw:'Dévore : se soigne des dégâts infligés',bio:0},
-    oni:{nom:'Oni',hp:130,atk:13,per:9,A:8,H:5,c:'#c0392b',pw:'Armure : les simples font demi-dégâts',bio:2},
-    fenrir:{nom:'Fenrir',hp:170,atk:8,per:4,A:8,H:5,c:'#2b2f3a',pw:'Très rapide',boss:1,bio:3},
-    manticore:{nom:'Manticore',hp:100,atk:8,per:7.5,A:8,H:5,c:'#c27c2c',pw:'Poison : dégâts pendant 5 s',bio:3},
-    golem:{nom:'Golem',hp:200,atk:20,per:14,A:9,H:4,c:'#7d7a72',pw:'Pierre : les simples font un tiers',bio:1}};
-  const ORDERS=[['harpie','kappa','banshee','minotaure','hydre'],['meduse','cerbere','wendigo','oni','fenrir'],['manticore','golem','harpie','minotaure','hydre'],['banshee','oni','meduse','cerbere','fenrir'],['wendigo','golem','manticore','kappa','hydre']];
-  const BIOME=[['#1d2b22','#0b120e','#2a3a2c'],['#2a2320','#0e0b0a','#3a302a'],['#3a2a3f','#151018','#4a3a44'],['#3a1410','#120605','#5a1c10']];
-  const DIFF={0:{atk:.75,hp:.9,per:1.15},1:{atk:1,hp:1,per:1},2:{atk:1.3,hp:1.15,per:.88}};
-  const BX=640,BY=640,MAXHP=100,MB={x:1300,y:500,r:215};// monstre, mini-cible
+    squelette:{nom:'Squelette',hp:40,atk:7,spd:9,pw:'',c:'#d9d2c3'},
+    goule:{nom:'Goule',hp:40,atk:5,spd:14,pw:'Rapide',c:'#7b8a6a'},
+    araignee:{nom:'Araignée géante',hp:50,atk:5,spd:10,pw:'Poison : −3 PV au début de vos 3 prochains tours',c:'#3a3036'},
+    zombie:{nom:'Zombie',hp:80,atk:10,spd:6,pw:'Lent mais coriace',c:'#6b7a55'},
+    liche:{nom:'Liche',hp:120,atk:9,spd:9,pw:'Se soigne de 10 % à chaque tour',boss:1,c:'#7fa6c9'},
+    gargouille:{nom:'Gargouille',hp:70,atk:8,spd:8,pw:'Peau de pierre : les simples font demi-dégâts',c:'#6e6e72'},
+    loupgarou:{nom:'Loup-garou',hp:70,atk:6,spd:11,pw:'Frappe deux fois',c:'#5b4636'},
+    succube:{nom:'Succube',hp:60,atk:8,spd:10,pw:'Charme : ses secteurs changent à chaque tour',c:'#8e2f4f'},
+    spectre:{nom:'Spectre',hp:55,atk:8,spd:10,pw:'Traverse votre défense',c:'#a8c6c9'},
+    vampire:{nom:'Vampire',hp:140,atk:10,spd:10,pw:'Draine : se soigne des dégâts infligés',boss:1,c:'#5a0f1e'},
+    chevalier:{nom:'Chevalier noir',hp:100,atk:10,spd:8,pw:'Armure : −5 dégâts à chaque coup reçu',c:'#2a2d34'},
+    demon:{nom:'Démon',hp:170,atk:12,spd:9,pw:'Rage : frappe plus fort une fois blessé',boss:1,c:'#8a1c0c'}};
+  const ORDERS=[['squelette','goule','araignee','zombie','liche'],['gargouille','loupgarou','succube','spectre','vampire'],['chevalier','goule','spectre','loupgarou','demon'],['araignee','succube','gargouille','zombie','liche'],['squelette','chevalier','loupgarou','succube','vampire'],['spectre','zombie','gargouille','chevalier','demon']];
+  const DIFF={0:{atk:.75,hp:.9},1:{atk:1,hp:1},2:{atk:1.3,hp:1.15}};
+  const BX=800,BY=800,MAXHP=100,PSPD=10;
   let M_=null;
   const P=()=>M_.ps[M_.cur];
   const mkey=s=>{const o=ORDERS[Math.floor(s/5)%ORDERS.length];return o[s%5]};
-  function spawn(){const s=M_.stage,k=mkey(s),b=MON[k],d=DIFF[M_.len]||DIFF[1],lap=Math.floor(s/25);
-    const f=1+.13*s+.35*lap;
-    const m={k,b,hp:Math.round(b.hp*f*d.hp),atk:Math.max(2,Math.round(b.atk*(1+.09*s+.3*lap)*d.atk)),per:b.per*d.per/(1+.025*s),gauge:0,hits:0,stone:new Set(),lay:{}};
-    m.max=m.hp;const secs=[...Array(20)].map((_,i)=>i+1).sort(()=>rnd()-.5);
-    secs.forEach((n,i)=>m.lay[n]=i<b.A?'atk':i<b.A+b.H?'heal':'block');m.lay[25]='atk';
-    M_.mon=m;M_.anim={ty:'in',t:0};M_.mb=null}
-  function newMatch(players,len){M_={n:players.length,players,len,cur:0,t:0,lastShot:-99,phase:'wait',hp:MAXHP,stage:0,kills:0,dead:false,
-      ps:players.map(()=>({dmg:0,heal:0,kills:0,vols:0})),poison:0,anim:null,queue:[],lunge:0,flash:0,slash:[],red:0,walk:0};spawn()}
+  function deal(m){const secs=[...Array(20)].map((_,i)=>i+1).sort(()=>rnd()-.5);m.sec={atk:secs[0],def:secs[1],heal:secs[2]};M_.mb=null}
+  function spawn(){const s=M_.stage,k=mkey(s),b=MON[k],d=DIFF[M_.len]||DIFF[1],lap=Math.floor(s/30);
+    const m={k,b,hp:Math.round(b.hp*(1+.12*s+.4*lap)*d.hp),atk:Math.max(2,Math.round(b.atk*(1+.08*s+.3*lap)*d.atk)),spd:b.spd*Math.max(1,M_.n)};m.max=m.hp;deal(m);
+    M_.mon=m;M_.anim={ty:'in',t:0};M_.tl.M=M_.T+100/m.spd}
+  function newMatch(players,len){M_={n:players.length,players,len,cur:0,t:0,lastShot:-99,phase:'wait',hp:MAXHP,shield:0,stage:0,kills:0,dead:false,
+      ps:players.map(()=>({dmg:0,heal:0,def:0,kills:0,vols:0})),poison:0,anim:null,queue:[],lunge:0,flash:0,slash:[],red:0,monQ:0,settled:true,T:0,tl:{}};
+    players.forEach((p,i)=>M_.tl[i]=i*.01);spawn();M_.anim=null}
+  // ordre des tours (façon FF X) : chaque acteur rejoue après 100/vitesse
+  function nextActor(tl){let b=null;for(const k in tl)if(b===null||tl[k]<tl[b])b=k;return b}
+  function upcoming(n){const tl={...M_.tl},out=[];const spdOf=k=>k==='M'?M_.mon.spd:PSPD;for(let i=0;i<n;i++){const a=nextActor(tl);out.push(a);tl[a]+=100/spdOf(a)}return out}
   function turn(){return {p:M_.cur,title:M_.players[M_.cur].name,tag:'Monstre '+(M_.stage+1)+' · '+M_.mon.b.nom,sub:''}}
-  function beginTurn(){M_.phase='play'}
+  function beginTurn(){M_.phase='play';M_.settled=false;
+    if(M_.poison>0){M_.poison--;M_.hp=Math.max(1,M_.hp-3);FX.texts.push({x:330,y:780,t:'−3 poison',life:1.4});SFX.thud(2)}}
   const busy=()=>M_.anim&&(M_.anim.ty==='in'||M_.anim.ty==='die'||M_.anim.ty==='walk');
   function dart(h){if(!M_||M_.phase!=='play'||h.btn||M_.dead)return false;M_.lastShot=M_.t;
-    if(busy()){M_.queue.push(h);App.toast('…','Le prochain monstre arrive');return true}
+    if(busy()){M_.queue.push(h);App.toast('…','Vous avancez');return true}
     apply(h);return true}
-  function apply(h){const m=M_.mon,p=P();
+  function apply(h){const m=M_.mon,p=P(),tag=h.n===25?(h.m===2?'50':'25'):(h.m===3?'T':h.m===2?'D':'')+h.n;
     if(h.n===0){App.toast('Raté','');SFX.whoosh();return}
-    const tag=h.n===25?(h.m===2?'50':'25'):(h.m===3?'T':h.m===2?'D':'')+h.n,st=m.lay[h.n];
-    if(st==='atk'){let mult=h.n===25?(h.m===2?5:3):h.m,dmg=8*mult;
-      if(h.m===1&&h.n!==25&&(m.k==='oni'||m.k==='golem'))dmg=Math.round(dmg*(m.k==='oni'?.5:.34));
-      dmg=Math.min(dmg,Math.ceil(m.hp));m.hp=Math.max(0,m.hp-dmg);p.dmg+=dmg;M_.flash=1;M_.slash.push({t:0,a:-.6+rnd()*1.2,s:.8+mult*.25});
-      FX.texts.push({x:BX+(rnd()-.5)*120,y:BY-260,t:'−'+dmg,life:1.2,big:mult>=2});FX.shake+=2+mult*2;SFX.hit();if(mult>=3)SFX.crack();
+    const S=m.sec,st=h.n===25?'atk':h.n===S.atk?'atk':h.n===S.def?'def':h.n===S.heal?'heal':null,mult=h.n===25?(h.m===2?4:2):h.m;
+    if(st==='atk'){let dmg=10*mult;if(m.k==='gargouille'&&h.m===1&&h.n!==25)dmg=5;if(m.k==='chevalier')dmg=Math.max(1,dmg-5);
+      dmg=Math.min(dmg,m.hp);m.hp-=dmg;p.dmg+=dmg;M_.flash=1;M_.slash.push({t:0,a:-.6+rnd()*1.2,s:.8+mult*.25});
+      FX.texts.push({x:BX+(rnd()-.5)*140,y:BY-330,t:'−'+dmg,life:1.2,big:true});FX.shake+=2+mult*2;SFX.hit();if(mult>=3)SFX.crack();
       App.toast(tag,mult>=3?'Coup critique !':mult===2?'Coup puissant':'Touché');
-      if(m.hp<=0){p.kills++;M_.kills++;M_.anim={ty:'die',t:0};SFX.boom(m.b.boss);FX.texts.push({x:BX,y:BY-330,t:m.b.boss?'BOSS VAINCU !':'VAINCU !',life:1.8,big:true})}}
-    else if(st==='heal'){if(m.stone.has(h.n)){App.toast(tag,'Case pétrifiée');SFX.thud(2);return}
-      let v=4*h.m;if(m.k==='banshee')v=Math.ceil(v/2);const real=Math.min(v,MAXHP-M_.hp);M_.hp+=real;p.heal+=real;
-      FX.texts.push({x:330,y:760,t:'+'+v,life:1.2,big:h.m>=2});SFX.pop();App.toast(tag,'Soin +'+v)}
-    else{FX.texts.push({x:BX,y:BY-200,t:'PARÉ',life:1});SFX.thud(3);App.toast(tag,'Paré')}}
-  function monsterHit(){const m=M_.mon;let n=m.k==='cerbere'?3:1;m.hits++;M_.anim={ty:'atk',t:0,n,i:0};}
-  function strike(){const m=M_.mon;let a=m.atk;if(m.k==='minotaure'&&m.hits%3===0)a*=2;
-    M_.hp=Math.max(0,M_.hp-a);M_.red=1;FX.shake+=6+a*.4;SFX.thud(7);SFX.hit();FX.texts.push({x:330,y:740,t:'−'+a,life:1.3,big:true});
-    if(m.k==='kappa'||m.k==='wendigo'){const g=m.k==='wendigo'?a:Math.round(m.max*.06);m.hp=Math.min(m.max,m.hp+g);FX.texts.push({x:BX,y:BY-300,t:'+'+g,life:1.1})}
-    if(m.k==='meduse'){const hs=Object.keys(m.lay).filter(n=>m.lay[n]==='heal'&&!m.stone.has(+n));if(hs.length){m.stone.add(+pickR(rnd,hs));M_.mb=null}}
-    if(m.k==='manticore')M_.poison=5;
-    M_.slash2={t:0,a:rnd()}}
-  function die(){M_.dead=true;FX.texts.push({x:800,y:420,t:'L’ÉQUIPE EST TOMBÉE',life:3,big:true});SFX.lose();
-    if(App.screen==='play'){App.screen='settle';App.settleAt=clock}}
-  function step(){const dt=STEP/1000;M_.t+=dt;const m=M_.mon,live=App.screen==='play'&&!M_.dead;
+      if(m.hp<=0){p.kills++;M_.kills++;M_.anim={ty:'die',t:0};SFX.boom(m.b.boss);FX.texts.push({x:BX,y:BY-420,t:m.b.boss?'BOSS VAINCU !':'VAINCU !',life:1.8,big:true})}}
+    else if(st==='def'){const v=6*mult;M_.shield+=v;p.def+=v;FX.texts.push({x:330,y:760,t:'⛨ +'+v,life:1.2,big:true});SFX.glove&&SFX.glove();App.toast(tag,'Défense +'+v)}
+    else if(st==='heal'){const v=6*mult,real=Math.min(v,MAXHP-M_.hp);M_.hp+=real;p.heal+=real;FX.texts.push({x:330,y:760,t:'✚ +'+v,life:1.2,big:true});SFX.pop();App.toast(tag,'Soin +'+v)}
+    else{App.toast(tag,'Dans le vide');SFX.whoosh()}}
+  function doSettle(){if(M_.settled)return;M_.settled=true;M_.tl[M_.cur]+=100/PSPD;
+    for(let g=0;g<20;g++){const a=nextActor(M_.tl);if(a==='M'){M_.monQ++;M_.T=M_.tl.M;M_.tl.M+=100/M_.mon.spd}else{M_.nextP=+a;M_.T=M_.tl[a];break}}}
+  function strike(){const m=M_.mon;let a=m.atk;if(m.k==='demon'&&m.hp<m.max/2)a=Math.round(a*1.5);
+    let absorbed=0;if(m.k!=='spectre'&&M_.shield>0){absorbed=Math.min(M_.shield,a);M_.shield-=absorbed;a-=absorbed}
+    M_.hp=Math.max(0,M_.hp-a);M_.red=a>0?1:.3;FX.shake+=4+a*.5;SFX.thud(7);SFX.hit();
+    FX.texts.push({x:330,y:740,t:a>0?'−'+a:'Bloqué !',life:1.3,big:true});if(absorbed)FX.texts.push({x:560,y:760,t:'⛨ −'+absorbed,life:1.2});
+    if(m.k==='vampire'&&a>0){m.hp=Math.min(m.max,m.hp+a);FX.texts.push({x:BX,y:BY-380,t:'+'+a,life:1.1})}
+    if(m.k==='araignee'&&a>0)M_.poison=3;
+    M_.slash2={t:0}}
+  function monTurn(){const m=M_.mon;const n=m.k==='loupgarou'?2:1;M_.anim={ty:'atk',t:0,n,i:0};
+    if(m.k==='liche'){const g=Math.round(m.max*.1);m.hp=Math.min(m.max,m.hp+g);FX.texts.push({x:BX,y:BY-380,t:'+'+g,life:1.1})}}
+  function step(){const dt=STEP/1000;M_.t+=dt;
     M_.flash=Math.max(0,M_.flash-dt*4);M_.red=Math.max(0,M_.red-dt*1.6);M_.slash=M_.slash.filter(s=>(s.t+=dt)<.35);if(M_.slash2&&(M_.slash2.t+=dt)>.6)M_.slash2=null;
     const A=M_.anim;
     if(A){A.t+=dt;
-      if(A.ty==='in'&&A.t>1.1){M_.anim=null;while(M_.queue.length&&!M_.anim&&!M_.dead)apply(M_.queue.shift())}
-      else if(A.ty==='atk'){M_.lunge=Math.sin(Math.min(1,(A.t%.45)/.45)*Math.PI);if(A.t>=(A.i+1)*.45-.2&&A.i<A.n&&!A.done){A.i++;strike();if(M_.hp<=0){A.done=1;die()}}if(A.t>A.n*.45+.05){M_.anim=null;M_.lunge=0}}
-      else if(A.ty==='die'&&A.t>1.3){M_.anim={ty:'walk',t:0};M_.hp=Math.min(MAXHP,M_.hp+10);FX.texts.push({x:330,y:760,t:'+10 repos',life:1.4});SFX.whoosh()}
-      else if(A.ty==='walk'){M_.walk+=dt;if(A.t>1.6){M_.stage++;spawn()}}}
-    if(live&&!busy()&&!(A&&A.ty==='atk')){m.gauge+=dt/m.per;
-      if(m.k==='hydre'&&m.hp>0)m.hp=Math.min(m.max,m.hp+dt*2.2);
-      if(m.gauge>=1){m.gauge=0;monsterHit()}}
-    if(live&&M_.poison>0){const before=Math.ceil(M_.poison);M_.poison-=dt;if(Math.ceil(M_.poison)<before){M_.hp=Math.max(0,M_.hp-1);if(M_.hp<=0)die()}}}
-  function idle(){return (!M_.anim||M_.anim.ty==='in'&&M_.anim.t>.2)&&M_.t-M_.lastShot>.8&&!M_.queue.length||M_.dead&&!M_.anim}
+      if(A.ty==='in'&&A.t>1){M_.anim=null;while(M_.queue.length&&!M_.anim)apply(M_.queue.shift())}
+      else if(A.ty==='atk'){const per=.55;M_.lunge=Math.sin(Math.min(1,(A.t%per)/per)*Math.PI);if(A.t>=A.i*per+.3&&A.i<A.n&&!A.done){A.i++;strike();if(M_.hp<=0){A.done=1;M_.dead=true;FX.texts.push({x:800,y:420,t:'L’ÉQUIPE EST TOMBÉE',life:3,big:true});SFX.lose()}}
+        if(A.t>A.n*per+.15){M_.anim=null;M_.lunge=0;if(M_.mon.k==='succube'&&!M_.dead){deal(M_.mon);FX.texts.push({x:BX,y:BY-420,t:'Ses secteurs changent !',life:1.6})}}}
+      else if(A.ty==='die'&&A.t>1.2){M_.anim={ty:'walk',t:0};SFX.whoosh()}
+      else if(A.ty==='walk'&&A.t>1.8){M_.hp=Math.min(MAXHP,M_.hp+15);M_.stage++;M_.monQ=0;spawn();FX.texts.push({x:330,y:760,t:'+15 repos',life:1.4})}}
+    if(!M_.anim&&M_.monQ>0&&!M_.dead&&M_.settled){M_.monQ--;monTurn()}}
+  function idle(){if(!M_.settled){doSettle();return false}return !M_.anim&&!M_.queue.length&&(M_.monQ===0||M_.dead)&&M_.t-M_.lastShot>.6}
   function endTurn(){M_.phase='wait';P().vols++;return M_.dead?'over':'next'}
-  function advance(){if(M_.dead)return true;M_.cur=(M_.cur+1)%M_.n;return true}
+  function advance(){if(M_.dead)return true;if(M_.nextP!=null)M_.cur=M_.nextP;return true}
   function scores(){return M_.ps.map(p=>p.dmg)}
-  function results(){return M_.ps.map((p,i)=>({i,v:M_.kills,score:M_.kills*1000+p.dmg,main:M_.kills+' monstre'+(M_.kills>1?'s':'')+' vaincu'+(M_.kills>1?'s':''),sub:p.dmg+' dégâts · '+p.heal+' soins'})).sort((a,b)=>b.score-a.score)}
-  function hud(){return {title:'Monstre '+(M_.stage+1)+' · '+M_.mon.b.nom,text:'Équipe '+Math.ceil(M_.hp)+' / '+MAXHP+' PV',prog:M_.hp/MAXHP}}
-  function leds(){if(!M_||busy()||M_.dead)return [];const m=M_.mon;return Object.keys(m.lay).filter(n=>m.lay[n]==='atk'&&+n<=20).map(Number)}
+  function results(){return M_.ps.map((p,i)=>({i,v:M_.kills,score:M_.kills*1000+p.dmg,main:M_.kills+' monstre'+(M_.kills>1?'s':'')+' vaincu'+(M_.kills>1?'s':''),sub:p.dmg+' dégâts · '+p.def+' défense · '+p.heal+' soins'})).sort((a,b)=>b.score-a.score)}
+  function hud(){return {title:'Salle '+(M_.stage+1)+' · '+M_.mon.b.nom,text:'Équipe '+Math.ceil(M_.hp)+' / '+MAXHP+' PV',prog:M_.hp/MAXHP}}
+  function leds(){if(!M_||busy()||M_.dead)return [];const S=M_.mon.sec;return [S.atk,S.def,S.heal]}
   /* ---------- dessin ---------- */
-  const ICON={atk:'⚔',heal:'✚',block:'⛨'};
-  function miniBoard(){if(M_.mb)return M_.mb;const m=M_.mon,S=MB.r*2+80,c=document.createElement('canvas');c.width=c.height=S;const X=c.getContext('2d'),o=S/2,r=MB.r;
-    X.fillStyle='#0b0d11';X.beginPath();X.arc(o,o,r+30,0,7);X.fill();
-    for(let i=0;i<20;i++){const n=ORDER[i],st=m.stone.has(n)?'stone':m.lay[n],a0=(i*18-99)*Math.PI/180,a1=a0+18*Math.PI/180;X.beginPath();X.moveTo(o,o);X.arc(o,o,r,a0,a1);X.closePath();
-      X.fillStyle=st==='atk'?'#ff8a1f':st==='heal'?'#1fb8e6':st==='stone'?'#6b6b6b':'#2b313b';X.fill();X.strokeStyle='#0b0d11';X.lineWidth=3;X.stroke();
-      const am=(a0+a1)/2,ix=o+Math.cos(am)*r*.68,iy=o+Math.sin(am)*r*.68;X.font='800 '+(st==='block'?22:30)+'px Inter,system-ui,sans-serif';X.textAlign='center';X.textBaseline='middle';
-      X.fillStyle=st==='atk'?'#1a0d00':st==='heal'?'#00141c':'rgba(255,255,255,.45)';X.fillText(st==='stone'?'✕':ICON[st],ix,iy);
-      X.fillStyle='#e9ecef';X.font='800 20px Inter,system-ui,sans-serif';X.fillText(n,o+Math.cos(am)*(r+16),o+Math.sin(am)*(r+16))}
-    X.fillStyle='#ff8a1f';X.beginPath();X.arc(o,o,r*.16,0,7);X.fill();X.strokeStyle='#0b0d11';X.stroke();X.fillStyle='#1a0d00';X.font='800 26px Inter,system-ui,sans-serif';X.fillText('⚔',o,o+1);
-    return M_.mb=c}
-  function monsterShape(X,m,x,y,s){const im=BI[m.k];if(okI(im)){const h=430*s*(m.b.boss?1.18:1),w=h*im.naturalWidth/im.naturalHeight;X.drawImage(im,x-w/2,y-h,w,h);return}
-    X.save();X.translate(x,y);X.scale(s,s);X.fillStyle=m.b.c;X.beginPath();X.ellipse(0,-170,150,170,0,0,7);X.fill();X.fillStyle='rgba(0,0,0,.25)';X.beginPath();X.ellipse(40,-140,110,150,0,0,7);X.fill();
-    X.fillStyle='#ffe066';for(const e of [-50,50]){X.beginPath();X.ellipse(e,-230,22,13,0,0,7);X.fill()}X.fillStyle='#000';for(const e of [-50,50]){X.beginPath();X.arc(e,-230,6,0,7);X.fill()}
-    X.fillStyle='#fff';X.font='800 40px Inter,system-ui,sans-serif';X.textAlign='center';X.fillText(m.b.nom,0,-60);X.restore()}
-  function bar(x,y,w,h,v,c,bg){ctx.fillStyle=bg||'rgba(0,0,0,.6)';rr(x-3,y-3,w+6,h+6,(h+6)/2);ctx.fill();ctx.fillStyle=c;rr(x,y,Math.max(h,w*Math.max(0,Math.min(1,v))),h,h/2);ctx.fill()}
-  function render(){const m=M_.mon,A=M_.anim,sh=(M()-.5)*FX.shake;ctx.setTransform(1,0,0,1,0,0);
-    const bio=Math.floor(M_.stage/5)%4,B=BIOME[bio],bg=BI['bg'+bio];
+  // couloir de donjon en perspective (provisoire tant que les décors ne sont pas fournis)
+  function corridor(X,x0,y0,w,h,z){const vx=800,vy=470,depth=7;X.fillStyle='#07060a';X.fillRect(x0,y0,w,h);
+    for(let i=depth;i>=0;i--){const f=Math.pow(.62,i-z%1),W=900*f,H=760*f,l=vx-W,r=vx+W,t=vy-H*.55,b=vy+H*.62,sh=Math.min(1,.12+f*.9);
+      const c=Math.round(40*sh+8);X.fillStyle='rgb('+c+','+(c-4)+','+(c-8)+')';X.fillRect(l,t,W*2,b-t);
+      X.strokeStyle='rgba(0,0,0,.5)';X.lineWidth=2*f+1;for(let k=0;k<6;k++){const yy=t+(b-t)*k/6;X.beginPath();X.moveTo(l,yy);X.lineTo(r,yy);X.stroke()}
+      if(i>0){const f2=Math.pow(.62,i-1-z%1),W2=900*f2,H2=760*f2;X.fillStyle='rgba(0,0,0,.22)';X.beginPath();X.moveTo(l,t);X.lineTo(vx-W2,vy-H2*.55);X.lineTo(vx-W2,vy+H2*.62);X.lineTo(l,b);X.fill();X.beginPath();X.moveTo(r,t);X.lineTo(vx+W2,vy-H2*.55);X.lineTo(vx+W2,vy+H2*.62);X.lineTo(r,b);X.fill()}}
+    const g=X.createRadialGradient(vx,vy,40,vx,vy,900);g.addColorStop(0,'rgba(255,170,80,.10)');g.addColorStop(1,'rgba(0,0,0,.55)');X.fillStyle=g;X.fillRect(x0,y0,w,h)}
+  function monsterShape(X,m,s){const im=BI[m.k];if(okI(im)){const h=560*s*(m.b.boss?1.12:1),w=h*im.naturalWidth/im.naturalHeight;X.drawImage(im,-w/2,-h,w,h);return}
+    X.save();X.scale(s,s);X.fillStyle=m.b.c;X.beginPath();X.ellipse(0,-230,150,230,0,0,7);X.fill();X.fillStyle='rgba(0,0,0,.3)';X.beginPath();X.ellipse(45,-200,105,200,0,0,7);X.fill();
+    X.fillStyle='#ff3b3b';for(const e of [-48,48]){X.beginPath();X.ellipse(e,-330,20,11,0,0,7);X.fill()}
+    X.fillStyle='#fff';X.font='800 40px Inter,system-ui,sans-serif';X.textAlign='center';X.fillText(m.b.nom,0,-90);X.restore()}
+  function bar(x,y,w,h,v,c){ctx.fillStyle='rgba(0,0,0,.65)';rr(x-3,y-3,w+6,h+6,(h+6)/2);ctx.fill();ctx.fillStyle=c;rr(x,y,Math.max(h,w*Math.max(0,Math.min(1,v))),h,h/2);ctx.fill()}
+  const F=(w,s)=>w+' '+s+'px Inter,system-ui,sans-serif';
+  function render(){const m=M_.mon,A=M_.anim,sh=(M()-.5)*FX.shake;
     ctx.setTransform(view.s,0,0,view.s,view.ox+sh*view.s,view.oy+sh*.6*view.s);
     const vx0=-view.ox/view.s,vw=cv.width/view.s,vy0=-view.oy/view.s,vh=cv.height/view.s;
-    const wz=A&&A.ty==='walk'?Math.sin(Math.min(1,A.t/1.6)*Math.PI):0;// avance : zoom avant puis nouveau décor
-    if(okI(bg)){const sc=Math.max(vw/bg.naturalWidth,vh/bg.naturalHeight)*(1+wz*.25);ctx.drawImage(bg,800-bg.naturalWidth*sc/2,vy0+vh/2-bg.naturalHeight*sc/2-wz*40,bg.naturalWidth*sc,bg.naturalHeight*sc)}
-    else{const g=ctx.createLinearGradient(0,vy0,0,vy0+vh);g.addColorStop(0,B[0]);g.addColorStop(.62,B[1]);g.addColorStop(1,B[2]);ctx.fillStyle=g;ctx.fillRect(vx0,vy0,vw,vh)}
-    if(wz>.6){ctx.fillStyle='rgba(0,0,0,'+((wz-.6)*2.2)+')';ctx.fillRect(vx0,vy0,vw,vh)}
-    // monstre
-    if(!(A&&A.ty==='walk')){let s=1+M_.lunge*.22,al=1,y=BY;const br=Math.sin(M_.t*2.2)*.012;
-      if(A&&A.ty==='in'){const u=Math.min(1,A.t/1.1);al=u;s*=.8+.2*u}
-      if(A&&A.ty==='die'){const u=Math.min(1,A.t/1.3);al=1-u;y+=u*60}
-      ctx.globalAlpha=al*.45;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(BX,BY+6,170*s,30*s,0,0,7);ctx.fill();
-      ctx.globalAlpha=al;ctx.save();ctx.translate(BX,y);ctx.scale(1-br,1+br);monsterShape(ctx,m,0,0,s);ctx.restore();
-      if(M_.flash>0){ctx.globalAlpha=M_.flash*.5;ctx.globalCompositeOperation='lighter';ctx.save();ctx.translate(BX,y);monsterShape(ctx,m,0,0,s);ctx.restore();ctx.globalCompositeOperation='source-over'}
+    const wk=A&&A.ty==='walk'?Math.min(1,A.t/1.8):0,bob=wk?Math.sin(wk*Math.PI*6)*10:0,bio=Math.floor(M_.stage/5)%4,bg=BI['bg'+bio];
+    ctx.save();ctx.translate(0,bob);
+    if(okI(bg)){const z=1+wk*.5,sc=Math.max(vw/bg.naturalWidth,vh/bg.naturalHeight)*z;ctx.drawImage(bg,800-bg.naturalWidth*sc/2,vy0+vh*.5-bg.naturalHeight*sc/2,bg.naturalWidth*sc,bg.naturalHeight*sc);if(wk>.5){ctx.fillStyle='rgba(0,0,0,'+((wk-.5)*2)+')';ctx.fillRect(vx0,vy0,vw,vh)}}
+    else corridor(ctx,vx0,vy0,vw,vh,wk*1.6);
+    if(!(A&&A.ty==='walk')){let s=1+M_.lunge*.25,al=1,y=BY;const br=Math.sin(M_.t*2.2)*.012;
+      if(A&&A.ty==='in'){const u=Math.min(1,A.t);al=u;s*=.55+.45*u;y=lerp(560,BY,u)}
+      if(A&&A.ty==='die'){const u=Math.min(1,A.t/1.2);al=1-u;y+=u*50}
+      ctx.globalAlpha=al*.5;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(BX,y+6,190*s,34*s,0,0,7);ctx.fill();
+      ctx.globalAlpha=al;ctx.save();ctx.translate(BX,y);ctx.scale(1-br,1+br);monsterShape(ctx,m,s);ctx.restore();
+      if(M_.flash>0){ctx.globalAlpha=M_.flash*.5;ctx.globalCompositeOperation='lighter';ctx.save();ctx.translate(BX,y);monsterShape(ctx,m,s);ctx.restore();ctx.globalCompositeOperation='source-over'}
       ctx.globalAlpha=1;
-      for(const sl of M_.slash){const u=sl.t/.35;ctx.save();ctx.translate(BX,BY-200);ctx.rotate(sl.a);ctx.strokeStyle='rgba(255,255,255,'+(1-u)+')';ctx.lineWidth=10*sl.s*(1-u)+2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-220*sl.s,0);ctx.lineTo(-220*sl.s+440*sl.s*Math.min(1,u*2.5),0);ctx.stroke();ctx.restore()}}
-    // nom, PV, jauge du monstre
-    const mx=BX-260,my=Math.max(vy0+130,140);ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle='#fff';ctx.font='800 34px Inter,system-ui,sans-serif';ctx.fillText(m.b.nom+(m.b.boss?'  · BOSS':''),mx,my);
-    ctx.font='600 20px Inter,system-ui,sans-serif';ctx.fillStyle='#cfd6de';ctx.fillText(m.b.pw,mx,my+28);
-    bar(mx,my+44,520,22,m.hp/m.max,'#e9ecef');ctx.fillStyle='#0b0d11';ctx.font='800 16px Inter,system-ui,sans-serif';ctx.fillText(Math.ceil(m.hp)+' / '+m.max,mx+10,my+61);
-    const full=m.gauge>.8,gx=mx,gy=my+80;bar(gx,gy,520,14,m.gauge,full&&Math.sin(M_.t*18)>0?'#ffffff':'#ffb020');
-    ctx.fillStyle='#cfd6de';ctx.font='700 16px Inter,system-ui,sans-serif';ctx.fillText('ATTAQUE',gx+530,gy+13);
+      for(const sl of M_.slash){const u=sl.t/.35;ctx.save();ctx.translate(BX,BY-280);ctx.rotate(sl.a);ctx.strokeStyle='rgba(255,255,255,'+(1-u)+')';ctx.lineWidth=10*sl.s*(1-u)+2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-240*sl.s,0);ctx.lineTo(-240*sl.s+480*sl.s*Math.min(1,u*2.5),0);ctx.stroke();ctx.restore()}}
+    ctx.restore();
+    // monstre : nom, pouvoir, PV
+    const my=Math.max(vy0+150,150);ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='#fff';ctx.font=F(800,38);ctx.fillText(m.b.nom+(m.b.boss?' · BOSS':''),800,my);
+    if(m.b.pw){ctx.font=F(600,20);ctx.fillStyle='#d6dbe1';ctx.fillText(m.b.pw,800,my+28)}
+    bar(560,my+42,480,22,m.hp/m.max,'#e9ecef');ctx.fillStyle='#0b0d11';ctx.font=F(800,16);ctx.fillText(Math.ceil(m.hp)+' / '+m.max,800,my+59);
+    // ordre des tours, à gauche
+    const lx=vx0+30,ly=vy0+140,up=upcoming(7);ctx.textAlign='left';ctx.fillStyle='rgba(8,9,12,.72)';rr(lx,ly,260,40+up.length*48,16);ctx.fill();
+    ctx.fillStyle='#aab2bd';ctx.font=F(800,15);ctx.fillText('PROCHAINS TOURS',lx+16,ly+27);
+    up.forEach((a,k)=>{const y=ly+44+k*48,isM=a==='M',now=k===0&&!isM&&+a===M_.cur&&App.screen==='play';
+      ctx.fillStyle=isM?'rgba(150,20,20,.55)':'rgba(255,255,255,'+(now?.16:.06)+')';rr(lx+8,y,244,42,10);ctx.fill();
+      if(isM){ctx.fillStyle='#fff';ctx.font=F(800,20);ctx.fillText('☠ '+m.b.nom,lx+20,y+28)}
+      else{const pl=M_.players[+a];ctx.fillStyle=pl.color;ctx.beginPath();ctx.arc(lx+30,y+21,9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font=F(now?800:600,20);let nm=pl.name;while(nm.length>3&&ctx.measureText(nm).width>180)nm=nm.slice(0,-1);ctx.fillText(nm,lx+48,y+28)}});
+    // secteurs à viser, à droite
+    const S=m.sec,rx=vx0+vw-300,ry=vy0+140;ctx.fillStyle='rgba(8,9,12,.72)';rr(rx,ry,270,262,16);ctx.fill();ctx.fillStyle='#aab2bd';ctx.font=F(800,15);ctx.fillText('À VISER',rx+16,ry+27);
+    [['⚔','Attaque',S.atk,'#ff8a1f'],['⛨','Défense',S.def,'#b9c2cc'],['✚','Soin',S.heal,'#1fb8e6']].forEach(([ic,lb,n,c],k)=>{const y=ry+44+k*62;
+      ctx.fillStyle='rgba(255,255,255,.06)';rr(rx+8,y,254,54,12);ctx.fill();ctx.fillStyle=c;rr(rx+8,y,8,54,4);ctx.fill();
+      ctx.fillStyle='#fff';ctx.font=F(800,24);ctx.fillText(ic+' '+lb,rx+28,y+36);ctx.textAlign='right';ctx.font=F(900,36);ctx.fillText(n,rx+250,y+40);ctx.textAlign='left'});
+    ctx.fillStyle='#d6dbe1';ctx.font=F(600,17);ctx.fillText('Bull : attaque ×2, double bull ×4',rx+16,ry+244);
     // équipe
-    const tx=vx0+60,ty=vy0+vh-90;ctx.fillStyle='#fff';ctx.font='800 26px Inter,system-ui,sans-serif';ctx.fillText('Équipe',tx,ty-14);
-    if(M_.poison>0){ctx.fillStyle='#b48cff';ctx.fillText('☠ poison',tx+110,ty-14)}
-    bar(tx,ty,560,30,M_.hp/MAXHP,M_.hp<30?(Math.sin(M_.t*8)>0?'#ff5d73':'#ffffff'):'#3ecf8e');ctx.fillStyle='#0b0d11';ctx.font='800 20px Inter,system-ui,sans-serif';ctx.fillText(Math.ceil(M_.hp)+' / '+MAXHP+' PV',tx+14,ty+23);
-    ctx.fillStyle='#cfd6de';ctx.font='700 20px Inter,system-ui,sans-serif';ctx.fillText('Monstres vaincus : '+M_.kills,tx+590,ty+23);
-    // mini-cible
-    if(!busy()){const mb=miniBoard(),x=Math.min(MB.x,vx0+vw-MB.r-60);ctx.globalAlpha=.95;ctx.drawImage(mb,x-mb.width/2,MB.y-mb.height/2);ctx.globalAlpha=1;
-      ctx.textAlign='center';ctx.font='700 18px Inter,system-ui,sans-serif';ctx.fillStyle='#e9ecef';ctx.fillText('⚔ attaque   ✚ soin   ⛨ paré',x,MB.y+MB.r+62)}
+    const tx=vx0+40,ty=vy0+vh-70;ctx.fillStyle='#fff';ctx.font=F(800,26);ctx.fillText('Équipe',tx,ty-14);
+    let ex=tx+110;if(M_.shield>0){ctx.fillStyle='#e9ecef';ctx.fillText('⛨ '+M_.shield,ex,ty-14);ex+=110}if(M_.poison>0){ctx.fillStyle='#c9a7ff';ctx.fillText('☠ poison',ex,ty-14)}
+    bar(tx,ty,560,30,M_.hp/MAXHP,M_.hp<30?(Math.sin(M_.t*8)>0?'#ff5d73':'#ffffff'):'#3ecf8e');ctx.fillStyle='#0b0d11';ctx.font=F(800,20);ctx.fillText(Math.ceil(M_.hp)+' / '+MAXHP+' PV',tx+14,ty+23);
+    ctx.fillStyle='#d6dbe1';ctx.font=F(700,20);ctx.fillText('Monstres vaincus : '+M_.kills,tx+590,ty+23);
     drawFx();
     if(M_.red>0){ctx.globalAlpha=M_.red*.35;ctx.fillStyle='#b00000';ctx.fillRect(vx0,vy0,vw,vh);ctx.globalAlpha=1;
-      if(M_.slash2){const u=M_.slash2.t/.6;ctx.strokeStyle='rgba(255,255,255,'+(1-u)*.9+')';ctx.lineWidth=14*(1-u)+2;ctx.lineCap='round';for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(560+k*90,300);ctx.lineTo(760+k*90,640);ctx.stroke()}}}}
-  function card(c){const x=c.getContext('2d'),w=c.width,h=c.height,g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#2a1d30');g.addColorStop(1,'#0d0a10');x.fillStyle=g;x.fillRect(0,0,w,h);
-    const im=BI.minotaure;if(okI(BI.bg2)){const s=Math.max(w/BI.bg2.naturalWidth,h/BI.bg2.naturalHeight);x.drawImage(BI.bg2,(w-BI.bg2.naturalWidth*s)/2,(h-BI.bg2.naturalHeight*s)/2,BI.bg2.naturalWidth*s,BI.bg2.naturalHeight*s)}
-    if(okI(im)){const hh=h*.92,ww=hh*im.naturalWidth/im.naturalHeight;x.drawImage(im,w*.66-ww/2,h-hh,ww,hh)}
-    else{x.fillStyle='#7a4a2a';x.beginPath();x.ellipse(w*.66,h*.62,h*.3,h*.36,0,0,7);x.fill();x.fillStyle='#ffe066';x.beginPath();x.ellipse(w*.62,h*.5,12,7,0,0,7);x.ellipse(w*.7,h*.5,12,7,0,0,7);x.fill()}
+      if(M_.slash2){const u=M_.slash2.t/.6;ctx.strokeStyle='rgba(255,255,255,'+(1-u)*.9+')';ctx.lineWidth=14*(1-u)+2;ctx.lineCap='round';for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(600+k*100,260);ctx.lineTo(800+k*100,620);ctx.stroke()}}}}
+  function card(c){const x=c.getContext('2d'),w=c.width,h=c.height;x.save();x.scale(w/1600,w/1600);corridor(x,0,0,1600,h*1600/w,0);x.restore();
+    const im=BI.vampire;if(okI(im)){const hh=h*.95,ww=hh*im.naturalWidth/im.naturalHeight;x.drawImage(im,w*.62-ww/2,h-hh,ww,hh)}
+    else{x.fillStyle='#5a0f1e';x.beginPath();x.ellipse(w*.62,h*.66,h*.22,h*.34,0,0,7);x.fill();x.fillStyle='#ff3b3b';x.beginPath();x.ellipse(w*.59,h*.48,9,5,0,0,7);x.ellipse(w*.65,h*.48,9,5,0,0,7);x.fill()}
     return true}
-  return {id:'bestiaire',name:'Bestiaire',duel:true,coop:true,
+  return {id:'bestiaire',name:'Donjon',duel:true,coop:true,
     lengths:[['Facile',0],['Normal',1],['Difficile',2]],lenLabel:n=>['Facile','Normal','Difficile'][n]||'',
     newMatch,turn,beginTurn,dart,step,render,idle,endTurn,advance,scores,results,hud,card,leds,
-    unit:v=>v+' monstres',settle(){},hasGuide:false,__dbg:{M:()=>M_,MON}};
+    unit:v=>v+' monstres',settle(){doSettle()},hasGuide:false,__dbg:{M:()=>M_,MON,upcoming}};
 })();
 /* ================================================================
    APPLICATION : joueurs, statistiques, tours, écrans
    ================================================================ */
 const GAMES={siege:SIEGE,breche:BRECHE,pirates:PIRATES,baseball:BASEBALL,slalom:SLALOM,doigts:DOIGTS,bestiaire:BESTIAIRE};
-const GNAME={siege:'Siège',breche:'Brèche',pirates:'Pirates',baseball:'Baseball',slalom:'Slalom',doigts:'Pas les doigts !',bestiaire:'Bestiaire'};
+const GNAME={siege:'Siège',breche:'Brèche',pirates:'Pirates',baseball:'Baseball',slalom:'Slalom',doigts:'Pas les doigts !',bestiaire:'Donjon'};
 const UN={siege:['Fort','forts'],breche:['Fort','forts'],pirates:['Bataille','batailles'],baseball:['Manche','manches'],slalom:['Manche','manches'],doigts:['Volée','volées'],bestiaire:['Monstre','monstres']};
 const U1=()=>UN[App.S.game][0],UP=()=>UN[App.S.game][1];
 const COLORS=['#ffb020','#4da3ff','#ff5d73','#3ecf8e','#b38cff','#ff8a3d','#2dd4bf','#f472b6','#e9e46a','#9aa8ff'];
@@ -2135,7 +2139,7 @@ const RULES={
   breche:['Le fort est vu de face et la cible est posée dessus : chaque numéro vise une partie du fort, le centre de la cible vise le centre du fort.','Plus tu touches loin du centre, plus le tir part vers le bord du fort. Double et triple frappent plus fort, le bull explose au centre.','Objectif : atteindre le pourcentage de destruction demandé avec 9 fléchettes (3 volées).','Fort réussi : 5 000 points + 1 000 par fléchette restante.'],
   pirates:['Un navire à la fois, chacun le sien. La cible est posée sur le navire.','Dégâts : simple 1, double 2, triple 3, bull 4, bull 50 : 6. Les deux points faibles (en rouge, allumés sur la cible) font double dégât.','Navire coulé : le suivant est plus gros. Pas coulé en 3 volées : il s’échappe et un autre arrive.','À plusieurs, chacun avance à son rythme. Le plus de navires coulés gagne (égalité : les dégâts).'],
   doigts:['Un fêtard a posé sa main sur la cible. Les secteurs sous sa main sont allumés sur la cible.','Chaque fléchette rapporte sa valeur (double, triple, bull compris).','Cases sombres hachurées sous la main : y tirer, c’est −50. Cases bleues « ×2 » au bord d’un doigt. Cases jaunes « ×3 » entre deux doigts.','La main change de place à chaque volée et s’avance de plus en plus. Le plus de points gagne.'],
-  bestiaire:['En équipe, affrontez des monstres des mythologies l’un après l’autre. Allez le plus loin possible.','Chaque monstre a ses cases : ⚔ attaque (allumées sur la cible), ✚ soin pour l’équipe, ⛨ parées. Double ×2, triple ×3, bull = coup critique.','Sa jauge se remplit pendant que vous lancez : quand elle est pleine, il frappe. L’équipe partage une seule barre de vie.','Chaque monstre a son pouvoir. Après chaque victoire, l’équipe avance et récupère un peu.'],
+  bestiaire:['En équipe, avancez dans un donjon et affrontez ses monstres l’un après l’autre. Allez le plus loin possible.','Pour chaque monstre, un seul secteur pour chaque action : ⚔ attaque, ⛨ défense (bloque ses coups), ✚ soin. Ils sont allumés sur la cible. Double ×2, triple ×3. Bull : attaque.','Tour par tour : la colonne de gauche montre qui joue ensuite, joueurs et monstre. Les monstres rapides jouent plus souvent.','L’équipe partage une seule barre de vie. Chaque monstre a son pouvoir.'],
   slalom:['Une fléchette = une porte. Touche le numéro de la porte pour la passer.','Simple, double ou triple : plus l’anneau est petit, plus tu vas vite. Le bull compte comme un raté.','Un numéro voisin frôle la porte (temps perdu). Ailleurs : porte manquée, +2 secondes.','Les autres concurrents apparaissent en fantôme, là où ils étaient au même chrono que toi : va plus vite pour les dépasser. Le meilleur temps total gagne.'],
   baseball:['Défense : 3 fléchettes. Chaque numéro touché place un défenseur. Double ou triple : le numéro et ses deux voisins. Bull : des défenseurs au hasard.','Attaque : 3 fléchettes. Numéro libre : coup sûr, double (anneau double) ou triple (anneau triple). Bull : home run (+1 au 50). Numéro gardé : attrapé. Raté : retiré.','Chacun défend contre le joueur suivant, puis chacun attaque. Les numéros gardés s’allument sur la cible.','En solo, l’équipe adverse défend. Le plus de points gagne.']};
 document.querySelectorAll('.ginfo').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();audio();openRules(b.closest('[data-play]').dataset.play)});
@@ -2230,7 +2234,7 @@ function renderSetup(){const id=suGame,m=GAMES[id],act=activePlayers();
   if(m.duel){const L=duelPick(id);h='<div class="opt"><span class="lbl">'+(LENT[id]||'Durée')+'</span><div class="seg" data-k="len">'+m.lengths.map(l=>'<button data-v="'+l[1]+'" class="'+(l[1]===L?'on':'')+'">'+esc(l[0])+'</button>').join('')+'</div></div>';
     if(id==='slalom')h+='<div class="hint">Nouveau parcours tiré au hasard à chaque partie.</div>';
     if(id==='doigts')h+='<div class="hint">La main se pose au hasard à chaque volée.</div>';
-    if(id==='bestiaire')h+='<div class="hint">En équipe, sans fin : allez le plus loin possible.</div>'}
+    if(id==='bestiaire')h+='<div class="hint">En équipe, sans fin : allez le plus loin possible dans le donjon.</div>'}
   else{h='<div class="opt"><span class="lbl">Niveaux</span><div class="seg" data-k="mode"><button data-v="classic" class="'+(App.mode==='classic'?'on':'')+'">Classiques</button><button data-v="gen" class="'+(App.mode==='gen'?'on':'')+'">Générés</button></div></div>'+
     '<div class="opt"><span class="lbl">Nombre de niveaux</span><div class="seg" data-k="n">'+[1,3,5,10].map(n=>'<button data-v="'+n+'" class="'+(n===App.forts?'on':'')+'">'+n+'</button>').join('')+'</div></div>'+
     '<div class="hint">'+(App.mode==='gen'?'Des niveaux inédits à chaque partie, de plus en plus durs.':'Les niveaux dessinés à la main, du plus facile au plus dur.')+'</div>'}
