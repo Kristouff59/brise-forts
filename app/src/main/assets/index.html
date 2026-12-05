@@ -2202,13 +2202,22 @@ const BESTIAIRE=(()=>{
     const my=Math.max(vy0+236,236);ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='#fff';ctx.font=G(44);ctx.fillStyle='#e8d9b5';ctx.fillText(m.b.nom+(m.b.boss?' · BOSS':''),800,my);
     ctx.font=F(800,16);bar(600,my+14,400,20,m.hp/m.max,'#e9ecef');ctx.fillStyle='#0b0d11';ctx.fillText(Math.ceil(m.hp)+' / '+m.max,800,my+30);
     if(m.b.pw){ctx.font=F(600,19);ctx.fillStyle='#d6dbe1';ctx.fillText(m.b.pw,800,my+60)}
-    // ordre des tours, à gauche
-    const lx=vx0+30,ly=vy0+96,up=upcoming(7);ctx.textAlign='left';ctx.fillStyle='rgba(12,8,7,.8)';rr(lx,ly,260,40+up.length*48,6);ctx.fill();ctx.strokeStyle='#7a5a2a';ctx.lineWidth=2;ctx.stroke();
-    ctx.fillStyle='#aab2bd';ctx.font=G(18);ctx.fillStyle='#d4b26a';ctx.fillText('Prochains tours',lx+16,ly+27);
-    up.forEach((a,k)=>{const y=ly+44+k*48,isM=a==='M',now=k===0&&!isM&&+a===M_.cur&&App.screen==='play';
-      ctx.fillStyle=isM?'rgba(150,20,20,.55)':'rgba(255,255,255,'+(now?.16:.06)+')';rr(lx+8,y,244,42,10);ctx.fill();
-      if(isM){ctx.fillStyle='#fff';ctx.font=F(800,20);ctx.fillText('☠ '+m.b.nom,lx+20,y+28)}
-      else{const pl=M_.players[+a];ctx.fillStyle=pl.color;ctx.beginPath();ctx.arc(lx+30,y+21,9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font=F(now?800:600,20);let nm=pl.name;while(nm.length>3&&ctx.measureText(nm).width>180)nm=nm.slice(0,-1);ctx.fillText(nm,lx+48,y+28)}});
+    // ordre des tours, à gauche : médaillons reliés par une chaîne, le tour en cours en grand
+    {const up=upcoming(6),lx=vx0+30,ly=vy0+96,pw=270,first=66,row=50,ph=56+first+row*(up.length-1)+14;
+      ctx.fillStyle='rgba(14,9,8,.86)';rr(lx,ly,pw,ph,8);ctx.fill();ctx.strokeStyle='#7a5a2a';ctx.lineWidth=2;rr(lx,ly,pw,ph,8);ctx.stroke();ctx.strokeStyle='rgba(212,178,106,.35)';ctx.lineWidth=1;rr(lx+5,ly+5,pw-10,ph-10,5);ctx.stroke();
+      ctx.textAlign='center';ctx.font=G(19);ctx.fillStyle='#d4b26a';ctx.fillText('Ordre des tours',lx+pw/2,ly+28);ctx.strokeStyle='rgba(212,178,106,.5)';ctx.beginPath();ctx.moveTo(lx+20,ly+42);ctx.lineTo(lx+pw-20,ly+42);ctx.stroke();
+      const cx=lx+44,ys=up.map((a,k)=>k===0?ly+56+first/2:ly+56+first+row*(k-1)+row/2);
+      ctx.strokeStyle='#5a4524';ctx.lineWidth=4;ctx.setLineDash([7,5]);ctx.beginPath();ctx.moveTo(cx,ys[0]);ctx.lineTo(cx,ys[ys.length-1]);ctx.stroke();ctx.setLineDash([]);
+      up.forEach((a,k)=>{const y=ys[k],isM=a==='M',big=k===0,r=big?26:19;ctx.globalAlpha=big?1:Math.max(.45,1-k*.1);
+        if(big){ctx.fillStyle=isM?'rgba(120,16,16,.55)':'rgba(212,178,106,.14)';rr(lx+10,y-first/2+4,pw-20,first-8,8);ctx.fill()}
+        ctx.save();ctx.beginPath();ctx.arc(cx,y,r,0,7);ctx.fillStyle=isM?'#3a0d0d':M_.players[+a].color;ctx.fill();ctx.clip();
+        if(isM){const pm=POSE[m.k]||[0,1,2],im=BI[m.k+'_'+pm[0]];if(okI(im)){const w=r*4.6,h=w*im.naturalHeight/im.naturalWidth;ctx.drawImage(im,cx-w/2,y-r*1.05,w,h)}else{ctx.fillStyle='#fff';ctx.font=F(800,r);ctx.textBaseline='middle';ctx.fillText('☠',cx,y+1);ctx.textBaseline='alphabetic'}}
+        else{ctx.fillStyle='rgba(0,0,0,.75)';ctx.font=G(r*1.1);ctx.textBaseline='middle';ctx.fillText(M_.players[+a].name.trim().charAt(0).toUpperCase(),cx,y+2);ctx.textBaseline='alphabetic'}
+        ctx.restore();ctx.strokeStyle=isM?'#c0392b':'#d4b26a';ctx.lineWidth=big?3.5:2.5;ctx.beginPath();ctx.arc(cx,y,r,0,7);ctx.stroke();
+        ctx.textAlign='left';const tx=cx+r+14,mw=lx+pw-tx-12;let nm=isM?m.b.nom:M_.players[+a].name;ctx.font=big?G(24):F(700,19);while(nm.length>2&&ctx.measureText(nm).width>mw)nm=nm.slice(0,-1);
+        ctx.fillStyle=isM?'#ff9a8a':'#e8d9b5';ctx.fillText(nm,tx,y+(big?0:6));
+        if(big){ctx.font=F(700,14);ctx.fillStyle=isM?'#ffb3a8':'#d4b26a';ctx.fillText(isM?'☠ le monstre attaque':'▶ à toi de jouer',tx,y+20)}
+        ctx.globalAlpha=1})}
     // secteurs à viser, à droite
     const S=m.sec,rx=vx0+vw-300,ry=vy0+96;ctx.fillStyle='rgba(12,8,7,.8)';rr(rx,ry,270,262,6);ctx.fill();ctx.strokeStyle='#7a5a2a';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#aab2bd';ctx.font=G(18);ctx.fillStyle='#d4b26a';ctx.fillText('À viser',rx+16,ry+27);
     [['⚔','Attaque',S.atk,'#ff8a1f'],['⛨','Garde',S.def,'#b9c2cc'],['✚','Soin',S.heal,'#1fb8e6']].forEach(([ic,lb,n,c],k)=>{const y=ry+44+k*62;
@@ -2222,11 +2231,6 @@ const BESTIAIRE=(()=>{
     ctx.fillStyle='#d6dbe1';ctx.font=F(700,20);ctx.fillText('Monstres vaincus : '+M_.kills,tx+590,ty+64-41);
     const lx2=tx+590,ly2=ty-44;ctx.fillStyle='#fff';ctx.font=G(20);ctx.fillStyle='#d4b26a';ctx.fillText('Limite',lx2,ly2+18);for(let k=0;k<4;k++){const on=k<M_.limit;ctx.fillStyle=on?'#ffd43b':'rgba(0,0,0,.6)';rr(lx2+90+k*40,ly2,34,22,6);ctx.fill();ctx.strokeStyle='#ffd43b';ctx.lineWidth=2;ctx.stroke();if(on){ctx.fillStyle='#1a1400';ctx.font=F(900,16);ctx.textAlign='center';ctx.fillText('★',lx2+107+k*40,ly2+17);ctx.textAlign='left'}}
     if(M_.lim>0){ctx.globalAlpha=M_.lim*.5;ctx.fillStyle='#fff6d0';ctx.fillRect(vx0,vy0,vw,vh);ctx.globalAlpha=1}
-    // cartes des héros
-    {const n=M_.n,cw=Math.min(190,(vx0+vw-1060-20)/n),cx0=vx0+vw-20-cw*n,cy=vy0+vh-112;M_.players.forEach((pl,i)=>{const x=cx0+i*cw,cur=i===M_.cur&&App.screen==='play',q=M_.ps[i];
-      ctx.fillStyle=cur?'rgba(60,30,20,.92)':'rgba(12,8,7,.82)';rr(x+4,cy,cw-8,96,6);ctx.fill();ctx.strokeStyle=cur?'#d4b26a':'#7a5a2a';ctx.lineWidth=cur?3:2;rr(x+4,cy,cw-8,96,6);ctx.stroke();ctx.fillStyle=pl.color;ctx.fillRect(x+4,cy,cw-8,6);
-      ctx.textAlign='left';ctx.fillStyle='#e8d9b5';ctx.font=G(22);let nm=pl.name;while(nm.length>2&&ctx.measureText(nm).width>cw-30)nm=nm.slice(0,-1);ctx.fillText(nm,x+16,cy+32);
-      if(cur){ctx.font=G(18);ctx.fillStyle='#d4b26a';ctx.fillText('À toi de jouer',x+16,cy+70)}})}
     drawFx();
     if(M_.red>0){ctx.globalAlpha=M_.red*.35;ctx.fillStyle='#b00000';ctx.fillRect(vx0,vy0,vw,vh);ctx.globalAlpha=1;
       if(M_.slash2){const u=M_.slash2.t/.6;ctx.strokeStyle='rgba(255,255,255,'+(1-u)*.9+')';ctx.lineWidth=14*(1-u)+2;ctx.lineCap='round';for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(600+k*100,260);ctx.lineTo(800+k*100,620);ctx.stroke()}}}}
