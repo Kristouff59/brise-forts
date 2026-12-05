@@ -2213,11 +2213,11 @@ const BESTIAIRE=(()=>{
         if(big){ctx.textAlign='left';ctx.font=G(22);ctx.fillStyle='rgba(0,0,0,.6)';const nm=isM?m.b.nom:M_.players[+a].name;ctx.fillText(nm,cx+34,y+8);ctx.fillStyle=isM?'#d9a08f':'#e8d9b5';ctx.fillText(nm,cx+33,y+7)}
         ctx.globalAlpha=1;y+=big?58:44})}
     // secteurs à viser, à droite
-    const S=m.sec,rx=vx0+vw-300,ry=vy0+96;ctx.fillStyle='rgba(12,8,7,.8)';rr(rx,ry,270,290,6);ctx.fill();ctx.strokeStyle='#7a5a2a';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#aab2bd';ctx.font=G(18);ctx.fillStyle='#d4b26a';ctx.fillText('À viser',rx+16,ry+27);
+    const S=m.sec,rx=vx0+vw-300,ry=vy0+96;ctx.fillStyle='rgba(12,8,7,.8)';rr(rx,ry,270,234,6);ctx.fill();ctx.strokeStyle='#7a5a2a';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#aab2bd';ctx.font=G(18);ctx.fillStyle='#d4b26a';ctx.fillText('À viser',rx+16,ry+27);
     [['⚔','Attaque',S.atk,'#ff8a1f'],['⛨','Garde',S.def,'#b9c2cc'],['✚','Soin',S.heal,'#1fb8e6']].forEach(([ic,lb,n,c],k)=>{const y=ry+44+k*62;
       ctx.fillStyle='rgba(255,255,255,.06)';rr(rx+8,y,254,54,12);ctx.fill();ctx.fillStyle=c;rr(rx+8,y,8,54,4);ctx.fill();
       ctx.fillStyle='#fff';ctx.font=F(800,24);ctx.fillText(ic+' '+lb,rx+28,y+36);ctx.textAlign='right';ctx.font=F(900,36);ctx.fillText(n,rx+250,y+40);ctx.textAlign='left'});
-    ctx.fillStyle='#d6dbe1';ctx.font=F(600,16);ctx.fillText('Bull : fureur +25 %',rx+16,ry+242);ctx.fillText('Double bull : fureur +50 %',rx+16,ry+266);
+    
     // équipe
     const tx=vx0+40,ty=vy0+vh-70;ctx.fillStyle='#fff';ctx.font=G(28);ctx.fillStyle='#e8d9b5';ctx.fillText('Équipe',tx,ty-14);ctx.font=F(800,26);
     let ex=tx+110;if(M_.guard>0){ctx.fillStyle='#e9ecef';ctx.fillText('⛨ garde −'+Math.round(M_.guard*100)+' %',ex,ty-14);ex+=230}if(M_.poison>0){ctx.fillStyle='#c9a7ff';ctx.fillText('☠ poison',ex,ty-14)}
