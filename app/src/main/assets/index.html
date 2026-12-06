@@ -2228,7 +2228,7 @@ const BESTIAIRE=(()=>{
       const g=ctx.createLinearGradient(0,py-ph/2,0,py+ph/2);g.addColorStop(0,'#c9a45a');g.addColorStop(.45,'#8f6a2c');g.addColorStop(1,'#5a3f18');ctx.fillStyle=g;rr(-pw/2,py-ph/2,pw,ph,8);ctx.fill();ctx.restore();
       ctx.strokeStyle='#3a2810';ctx.lineWidth=3;rr(-pw/2,py-ph/2,pw,ph,8);ctx.stroke();ctx.strokeStyle='rgba(255,230,170,.35)';ctx.lineWidth=1.5;rr(-pw/2+5,py-ph/2+5,pw-10,ph-10,5);ctx.stroke();
       ctx.fillStyle='#2a1a08';for(const dx of[-pw/2+9,pw/2-9])for(const dy of[-ph/2+9,ph/2-9]){ctx.beginPath();ctx.arc(dx,py+dy,2.6,0,7);ctx.fill()}
-      ctx.font=G(44);ctx.textAlign='center';ctx.fillStyle='rgba(255,225,160,.35)';ctx.fillText(C.n,0,py+17);ctx.fillStyle='#24160a';ctx.fillText(C.n,0,py+15)}
+      ctx.font=G(44);ctx.textAlign='left';ctx.textBaseline='alphabetic';const tm=ctx.measureText(C.n),tx=(tm.actualBoundingBoxLeft-tm.actualBoundingBoxRight)/2,ty=py+(tm.actualBoundingBoxAscent-tm.actualBoundingBoxDescent)/2;ctx.fillStyle='rgba(255,225,160,.35)';ctx.fillText(C.n,tx,ty+2);ctx.fillStyle='#24160a';ctx.fillText(C.n,tx,ty)}
     else{const u=A&&A.ty==='copen'?Math.min(1,A.t/1.2):1,ii=BI['item_'+C.item.k];ctx.globalAlpha=al*u;
       if(okI(ii)){const q=170/Math.max(ii.naturalWidth,ii.naturalHeight),iw=ii.naturalWidth*q,ih=ii.naturalHeight*q,cy=-hc*.7-u*hc*.38;ctx.drawImage(ii,-iw/2,cy-ih/2,iw,ih)}
       else{ctx.font=F(400,110);ctx.textAlign='center';ctx.fillText(C.item.ic,0,-hc-60-u*60)}ctx.globalAlpha=al}
