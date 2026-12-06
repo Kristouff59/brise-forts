@@ -2107,12 +2107,16 @@ const BESTIAIRE=(()=>{
     demon:{nom:'Démon',hp:170,atk:12,spd:9,pw:'Rage : frappe plus fort une fois blessé',boss:1,c:'#8a1c0c'}};
   const ORDERS=[['squelette','goule','araignee','zombie','liche'],['gargouille','loupgarou','succube','spectre','vampire'],['chevalier','goule','spectre','loupgarou','demon'],['araignee','succube','gargouille','zombie','liche'],['squelette','chevalier','loupgarou','succube','vampire'],['spectre','zombie','gargouille','chevalier','demon']];
   const ITEMS=[
-    {k:'potion',ic:'🧪',nom:'Potion de vie',txt:'Toute la vie de l’équipe est rendue',w:3},
-    {k:'epee',ic:'🗡',nom:'Épée runique',txt:'+5 dégâts à chaque coup, pour toute la partie',w:2},
-    {k:'bouclier',ic:'🛡',nom:'Bouclier béni',txt:'Garde renforcée : +15 % de réduction',w:2},
-    {k:'corne',ic:'📯',nom:'Corne de guerre',txt:'La fureur monte à 75 %',w:2},
-    {k:'fiole',ic:'❤',nom:'Fiole de sang',txt:'+40 PV pour l’équipe',w:3},
-    {k:'talisman',ic:'🔮',nom:'Talisman maudit',txt:'Le prochain monstre arrive affaibli (−30 % PV)',w:2}];
+    {k:'potion',ic:'🧪',nom:'Potion',txt:'Toute la vie de l’équipe est rendue',w:2},
+    {k:'petite',ic:'❤',nom:'Petite potion',txt:'+40 PV pour l’équipe',w:3},
+    {k:'epee',ic:'🗡',nom:'Épée',txt:'+5 dégâts à chaque coup',w:2},
+    {k:'bouclier',ic:'🛡',nom:'Bouclier',txt:'La garde réduit 15 % de plus',w:2},
+    {k:'cor',ic:'📯',nom:'Cor de guerre',txt:'La fureur monte à 75 %',w:2},
+    {k:'bombe',ic:'💣',nom:'Bombe',txt:'40 dégâts au prochain monstre dès son arrivée',w:2},
+    {k:'poison',ic:'☠',nom:'Poison',txt:'Le prochain monstre arrive avec 30 % de vie en moins',w:2},
+    {k:'armure',ic:'🦺',nom:'Armure',txt:'Chaque coup de monstre fait 3 dégâts de moins',w:2},
+    {k:'bottes',ic:'👢',nom:'Bottes',txt:'Les monstres jouent moins souvent (−15 %)',w:2},
+    {k:'anneau',ic:'💍',nom:'Anneau',txt:'+3 PV au début de chaque tour',w:2}];
   const DIFF={0:{atk:.75,hp:.9},1:{atk:1,hp:1},2:{atk:1.3,hp:1.15}};
   const BX=800,BY=840,MAXHP=100,PSPD=10;
   let M_=null;
@@ -2122,15 +2126,15 @@ const BESTIAIRE=(()=>{
   function deal(m){const secs=[...Array(20)].map((_,i)=>i+1).sort(()=>rnd()-.5);m.sec={atk:secs[0],def:secs[1],heal:secs[2]};M_.mb=null}
   function spawn(){const s=M_.stage,k=mkey(s),b=MON[k],d=DIFF[M_.len]||DIFF[1],lap=Math.floor(s/30);
     const m={k,b,hp:Math.round(b.hp*(1+.12*s+.4*lap)*d.hp),atk:Math.max(2,Math.round(b.atk*(1+.08*s+.3*lap)*d.atk)),spd:b.spd*Math.max(1,M_.n)};m.max=m.hp;deal(m);
-    if(M_.weakNext){m.hp=Math.round(m.hp*(1-M_.weakNext));M_.weakNext=0}M_.mon=m;M_.anim={ty:'in',t:0};if(b.boss)setTimeout(()=>snd('dj_boss',1),150);M_.tl.M=M_.T+100/m.spd}
-  function newMatch(players,len){M_={n:players.length,players,len,cur:0,t:0,lastShot:-99,phase:'wait',hp:MAXHP,guard:0,limit:0,lim:0,atkB:0,guardB:0,weakNext:0,chest:null,lastChest:true,items:[],stage:0,kills:0,dead:false,
+    m.spd*=M_.slow;if(M_.weakNext){m.hp=Math.round(m.hp*(1-M_.weakNext));M_.weakNext=0}if(M_.bombNext){m.hp=Math.max(1,m.hp-M_.bombNext);M_.bombNext=0;setTimeout(()=>{FX.texts.push({x:BX,y:BY-360,t:'💣 −40',life:1.6,big:true});FX.shake+=10;snd('dj_crit',1)},700)}M_.mon=m;M_.anim={ty:'in',t:0};if(b.boss)setTimeout(()=>snd('dj_boss',1),150);M_.tl.M=M_.T+100/m.spd}
+  function newMatch(players,len){M_={n:players.length,players,len,cur:0,t:0,lastShot:-99,phase:'wait',hp:MAXHP,guard:0,limit:0,lim:0,atkB:0,guardB:0,weakNext:0,bombNext:0,armor:0,slow:1,regen:0,chest:null,lastChest:true,items:[],stage:0,kills:0,dead:false,
       ps:players.map(()=>({dmg:0,heal:0,def:0,kills:0,vols:0})),poison:0,anim:null,queue:[],lunge:0,flash:0,slash:[],red:0,monQ:0,settled:true,T:0,tl:{}};
     players.forEach((p,i)=>M_.tl[i]=i*.01);spawn();M_.anim=null}
   // ordre des tours (façon FF X) : chaque acteur rejoue après 100/vitesse
   function nextActor(tl){let b=null;for(const k in tl)if(b===null||tl[k]<tl[b])b=k;return b}
   function upcoming(n){const tl={...M_.tl},out=[];if(M_.chest)delete tl.M;const spdOf=k=>k==='M'?M_.mon.spd:PSPD;for(let i=0;i<n;i++){const a=nextActor(tl);out.push(a);tl[a]+=100/spdOf(a)}return out}
   function turn(){return {p:M_.cur,title:M_.players[M_.cur].name,tag:'Monstre '+(M_.stage+1)+' · '+M_.mon.b.nom,sub:''}}
-  function beginTurn(){M_.phase='play';M_.settled=false;M_.guard=0;
+  function beginTurn(){M_.phase='play';M_.settled=false;M_.guard=0;if(M_.regen&&M_.hp>0)M_.hp=Math.min(MAXHP,M_.hp+M_.regen);
     if(M_.poison>0){M_.poison--;M_.hp=Math.max(1,M_.hp-3);FX.texts.push({x:330,y:780,t:'−3 poison',life:1.4});snd('dj_monster',.4)}}
   const busy=()=>M_.anim&&(M_.anim.ty==='in'||M_.anim.ty==='die'||M_.anim.ty==='walk'||M_.anim.ty==='copen'||M_.anim.ty==='cfail'||M_.anim.ty==='cin');
   function dart(h){if(!M_||M_.phase!=='play'||h.btn||M_.dead)return false;M_.lastShot=M_.t;
@@ -2160,13 +2164,13 @@ const BESTIAIRE=(()=>{
     if(m.hp<=0){p.kills++;M_.kills++;M_.anim={ty:'die',t:0};setTimeout(()=>snd('dj_death',1),180);FX.texts.push({x:BX,y:BY-430,t:m.b.boss?'BOSS VAINCU !':'VAINCU !',life:1.8,big:true})}}
   // coffres : une volée pour mettre 3 marques dans un numéro (triple = ouvert), sinon un monstre surgit
   function openChest(){const C=M_.chest;let r=rnd()*ITEMS.reduce((a,b)=>a+b.w,0),it=ITEMS[0];for(const x of ITEMS){r-=x.w;if(r<=0){it=x;break}}C.item=it;C.open=1;M_.items.push(it);
-    if(it.k==='potion')M_.hp=MAXHP;else if(it.k==='epee')M_.atkB+=5;else if(it.k==='bouclier')M_.guardB+=.15;else if(it.k==='corne')M_.limit=Math.max(M_.limit,3);else if(it.k==='fiole')M_.hp=Math.min(MAXHP,M_.hp+40);else if(it.k==='talisman')M_.weakNext=.3;
+    ({potion:()=>M_.hp=MAXHP,petite:()=>M_.hp=Math.min(MAXHP,M_.hp+40),epee:()=>M_.atkB+=5,bouclier:()=>M_.guardB+=.15,cor:()=>M_.limit=Math.max(M_.limit,3),bombe:()=>M_.bombNext+=40,poison:()=>M_.weakNext=.3,armure:()=>M_.armor+=3,bottes:()=>M_.slow*=.85,anneau:()=>M_.regen+=3})[it.k]();
     M_.anim={ty:'copen',t:0};snd('dj_heal',1);setTimeout(()=>snd('dj_heal',.7),250);FX.shake+=4}
   function doSettle(){if(M_.settled)return;M_.settled=true;M_.tl[M_.cur]+=100/PSPD;
     if(M_.chest){if(!M_.chest.open&&!M_.chest.fail){M_.chest.fail=1;M_.anim={ty:'cfail',t:0};snd('dj_boss',.6)}let b=null;for(const k in M_.tl)if(k!=='M'&&(b===null||M_.tl[k]<M_.tl[b]))b=k;M_.nextP=+b;M_.T=M_.tl[b];return}
     for(let g=0;g<20;g++){const a=nextActor(M_.tl);if(a==='M'){M_.monQ++;M_.T=M_.tl.M;M_.tl.M+=100/M_.mon.spd}else{M_.nextP=+a;M_.T=M_.tl[a];break}}}
   function strike(){const m=M_.mon;let a=m.atk;if(m.k==='demon'&&m.hp<m.max/2)a=Math.round(a*1.5);
-    let absorbed=0;if(m.k!=='spectre'&&M_.guard>0){absorbed=Math.round(a*M_.guard);a-=absorbed}
+    let absorbed=0;if(m.k!=='spectre'&&M_.guard>0){absorbed=Math.round(a*M_.guard);a-=absorbed}a=Math.max(0,a-M_.armor);
     M_.hp=Math.max(0,M_.hp-a);M_.red=a>0?1:.3;FX.shake+=4+a*.5;snd(absorbed?'dj_block':'dj_monster',1);if(absorbed)setTimeout(()=>snd('dj_monster',.5),60);
     FX.texts.push({x:330,y:740,t:a>0?'−'+a:'Bloqué !',life:1.3,big:true});if(absorbed)FX.texts.push({x:560,y:760,t:'⛨ −'+absorbed,life:1.2});
     if(m.k==='vampire'&&a>0){m.hp=Math.min(m.max,m.hp+a);FX.texts.push({x:BX,y:BY-380,t:'+'+a,life:1.1})}
@@ -2269,7 +2273,7 @@ const BESTIAIRE=(()=>{
     // équipe
     const tx=vx0+40,ty=vy0+vh-70;ctx.fillStyle='#fff';ctx.font=G(28);ctx.fillStyle='#e8d9b5';ctx.fillText('Équipe',tx,ty-14);ctx.font=F(800,26);
     let ex=tx+110;if(M_.guard>0){ctx.fillStyle='#e9ecef';ctx.fillText('⛨ garde −'+Math.round(M_.guard*100)+' %',ex,ty-14);ex+=230}if(M_.poison>0){ctx.fillStyle='#c9a7ff';ctx.fillText('☠ poison',ex,ty-14);ex+=150}
-    {const bon=[];if(M_.atkB)bon.push('🗡 +'+M_.atkB);if(M_.guardB)bon.push('🛡 +'+Math.round(M_.guardB*100)+' %');if(bon.length){ctx.font=F(700,20);ctx.fillStyle='#d4b26a';ctx.fillText(bon.join('   '),ex,ty-14)}}
+    {const bon=[];if(M_.atkB)bon.push('🗡 +'+M_.atkB);if(M_.guardB)bon.push('🛡 +'+Math.round(M_.guardB*100)+' %');if(M_.armor)bon.push('🦺 −'+M_.armor);if(M_.slow<1)bon.push('👢');if(M_.regen)bon.push('💍 +'+M_.regen);if(bon.length){ctx.font=F(700,20);ctx.fillStyle='#d4b26a';ctx.fillText(bon.join('   '),ex,ty-14)}}
     bar(tx,ty,560,30,M_.hp/MAXHP,M_.hp<30?(Math.sin(M_.t*8)>0?'#ff5d73':'#ffffff'):'#3ecf8e');ctx.fillStyle='#0b0d11';ctx.font=F(800,20);ctx.fillText(Math.ceil(M_.hp)+' / '+MAXHP+' PV',tx+14,ty+23);
     ctx.fillStyle='#d6dbe1';ctx.font=F(700,20);ctx.fillText('Monstres vaincus : '+M_.kills,tx+590,ty+64-41);
     {M_.fv=lerp(M_.fv||0,M_.limit/4,.12);const gx=tx+590,gy=ty-40,gw=300,v=M_.fv,hot=v>.7;ctx.fillStyle='#d4b26a';ctx.font=G(20);ctx.fillText('Fureur',gx,gy+10);
@@ -2380,7 +2384,7 @@ const RULES={
   breche:['Le fort est vu de face et la cible est posée dessus : chaque numéro vise une partie du fort, le centre de la cible vise le centre du fort. Seuls les numéros allumés touchent le fort : un autre numéro est un coup raté.','Plus tu touches loin du centre, plus le tir part vers le bord du fort. Double et triple frappent plus fort, le bull explose au centre.','Objectif : atteindre le pourcentage de destruction demandé avec 9 fléchettes (3 volées).','Fort réussi : 5 000 points + 1 000 par fléchette restante.'],
   pirates:['Un navire à la fois, chacun le sien. La cible est posée sur le navire.','Dégâts : simple 1, double 2, triple 3, bull 4, bull 50 : 6. Les deux points faibles (en rouge, allumés sur la cible) font double dégât.','Navire coulé : le suivant est plus gros. Pas coulé en 3 volées : il s’échappe et un autre arrive.','À plusieurs, chacun avance à son rythme. Le plus de navires coulés gagne (égalité : les dégâts).'],
   doigts:['Un fêtard a posé sa main sur la cible. Les secteurs sous sa main sont allumés sur la cible.','Chaque fléchette rapporte sa valeur (double, triple, bull compris).','Cases sombres hachurées sous la main : y tirer, c’est −50. Cases bleues « ×2 » au bord d’un doigt. Cases jaunes « ×3 » entre deux doigts.','La main change de place à chaque volée et s’avance de plus en plus. Le plus de points gagne.'],
-  bestiaire:['En équipe, avancez dans un donjon et affrontez ses monstres l’un après l’autre. Allez le plus loin possible.','Pour chaque monstre, un seul secteur pour chaque action : ⚔ attaque, ⛨ garde (termine votre tour, réduit ses prochains coups : −40 %, double −60 %, triple −80 %), ✚ soin. Ils sont allumés sur la cible. Double ×2, triple ×3. Bull : la jauge de fureur monte d’un quart (double bull : la moitié) ; pleine, elle frappe le monstre de 50 PV.','Tour par tour : la colonne de gauche montre qui joue ensuite, joueurs et monstre. Les monstres rapides jouent plus souvent.','L’équipe partage une seule barre de vie. Chaque monstre a son pouvoir.','Parfois un coffre apparaît : en une volée, mettez 3 marques dans son numéro (simple 1, double 2, triple 3). Ouvert, il donne un objet (potion, épée runique, bouclier…). Raté, un monstre surgit.'],
+  bestiaire:['En équipe, avancez dans un donjon et affrontez ses monstres l’un après l’autre. Allez le plus loin possible.','Pour chaque monstre, un seul secteur pour chaque action : ⚔ attaque, ⛨ garde (termine votre tour, réduit ses prochains coups : −40 %, double −60 %, triple −80 %), ✚ soin. Ils sont allumés sur la cible. Double ×2, triple ×3. Bull : la jauge de fureur monte d’un quart (double bull : la moitié) ; pleine, elle frappe le monstre de 50 PV.','Tour par tour : la colonne de gauche montre qui joue ensuite, joueurs et monstre. Les monstres rapides jouent plus souvent.','L’équipe partage une seule barre de vie. Chaque monstre a son pouvoir.','Parfois un coffre apparaît : en une volée, mettez 3 marques dans son numéro (simple 1, double 2, triple 3). Ouvert, il donne un objet au hasard parmi 10 (potion, épée, bouclier, bombe…). Raté, un monstre surgit.'],
   slalom:['Une fléchette = une porte. Touche le numéro de la porte pour la passer.','Simple, double ou triple : plus l’anneau est petit, plus tu vas vite. Le bull compte comme un raté.','Un numéro voisin frôle la porte (temps perdu). Ailleurs : porte manquée, +2 secondes.','Les autres concurrents apparaissent en fantôme, là où ils étaient au même chrono que toi : va plus vite pour les dépasser. Le meilleur temps total gagne.'],
   baseball:['Défense : 3 fléchettes. Chaque numéro touché place un défenseur. Double ou triple : le numéro et ses deux voisins. Bull : des défenseurs au hasard.','Attaque : 3 fléchettes. Numéro libre : coup sûr, double (anneau double) ou triple (anneau triple). Bull : home run (+1 au 50). Numéro gardé : attrapé. Raté : retiré.','Chacun défend contre le joueur suivant, puis chacun attaque. Les numéros gardés s’allument sur la cible.','En solo, l’équipe adverse défend. Le plus de points gagne.']};
 document.querySelectorAll('.ginfo').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();audio();openRules(b.closest('[data-play]').dataset.play)});
