@@ -2215,9 +2215,9 @@ const BESTIAIRE=(()=>{
     X.fillStyle='#ff3b3b';for(const e of [-48,48]){X.beginPath();X.ellipse(e,-330,20,11,0,0,7);X.fill()}
     X.fillStyle='#fff';X.font='800 40px Inter,system-ui,sans-serif';X.textAlign='center';X.fillText(m.b.nom,0,-90);X.restore()}
   function drawChest(A){const C=M_.chest,ic=BI.chest_closed,io=BI.chest_open;if(!okI(ic)||!okI(io))return drawChestV(A);
-    const x=BX,y=BY-90;let al=1,s=1;if(A&&A.ty==='cin'){const u=Math.min(1,A.t);al=u;s=.6+.4*u}if(A&&A.ty==='cfail'){const u=Math.min(1,A.t/1.4);al=1-u;s=1-u*.2}
-    const sh=C.open?0:Math.sin(M_.t*3)*.008;ctx.save();ctx.globalAlpha=al;ctx.translate(x,y);ctx.scale(s,s);ctx.rotate(sh);
-    ctx.fillStyle='rgba(0,0,0,.5)';ctx.beginPath();ctx.ellipse(0,-6,215,24,0,0,7);ctx.fill();
+    const x=BX,y=BY-90;let al=1;if(A&&A.ty==='cin')al=Math.min(1,A.t);if(A&&A.ty==='cfail')al=1-Math.min(1,A.t/1.4);
+    ctx.save();ctx.globalAlpha=al;ctx.translate(x,y);
+    {const g=ctx.createRadialGradient(0,-8,20,0,-8,240);g.addColorStop(0,'rgba(0,0,0,.6)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.save();ctx.scale(1,.12);ctx.beginPath();ctx.arc(0,-8/.12,240,0,7);ctx.fill();ctx.restore()}
     const k=440/ic.naturalWidth,im=C.open?io:ic,w=im.naturalWidth*k,h=im.naturalHeight*k,hc=ic.naturalHeight*k;
     if(C.open){const g=ctx.createRadialGradient(0,-hc*.75,10,0,-hc*.75,300);g.addColorStop(0,'rgba(255,220,140,.7)');g.addColorStop(1,'rgba(255,200,100,0)');ctx.fillStyle=g;ctx.fillRect(-320,-h-200,640,h+200)}
     ctx.drawImage(im,-w/2,-h,w,h);
