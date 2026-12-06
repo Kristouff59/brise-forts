@@ -2133,7 +2133,7 @@ const BESTIAIRE=(()=>{
   // ordre des tours (façon FF X) : chaque acteur rejoue après 100/vitesse
   function nextActor(tl){let b=null;for(const k in tl)if(b===null||tl[k]<tl[b])b=k;return b}
   function upcoming(n){const tl={...M_.tl},out=[];if(M_.chest)delete tl.M;const spdOf=k=>k==='M'?M_.mon.spd:PSPD;for(let i=0;i<n;i++){const a=nextActor(tl);out.push(a);tl[a]+=100/spdOf(a)}return out}
-  function turn(){return {p:M_.cur,title:M_.players[M_.cur].name,tag:'Monstre '+(M_.stage+1)+' · '+M_.mon.b.nom,sub:''}}
+  function turn(){return {p:M_.cur,title:M_.players[M_.cur].name,tag:M_.chest?'Un coffre !':'Monstre '+(M_.stage+1)+' · '+M_.mon.b.nom,sub:''}}
   function beginTurn(){M_.phase='play';M_.settled=false;M_.guard=0;if(M_.regen&&M_.hp>0)M_.hp=Math.min(MAXHP,M_.hp+M_.regen);
     if(M_.poison>0){M_.poison--;M_.hp=Math.max(1,M_.hp-3);FX.texts.push({x:330,y:780,t:'−3 poison',life:1.4});snd('dj_monster',.4)}}
   const busy=()=>M_.anim&&(M_.anim.ty==='in'||M_.anim.ty==='die'||M_.anim.ty==='walk'||M_.anim.ty==='copen'||M_.anim.ty==='cfail'||M_.anim.ty==='cin');
@@ -2167,7 +2167,7 @@ const BESTIAIRE=(()=>{
     ({potion:()=>M_.hp=MAXHP,petite:()=>M_.hp=Math.min(MAXHP,M_.hp+40),epee:()=>M_.atkB+=5,bouclier:()=>M_.guardB+=.15,cor:()=>M_.limit=Math.max(M_.limit,3),bombe:()=>M_.bombNext+=40,poison:()=>M_.weakNext=.3,armure:()=>M_.armor+=3,bottes:()=>M_.slow*=.85,anneau:()=>M_.regen+=3})[it.k]();
     M_.anim={ty:'copen',t:0};snd('dj_heal',1);setTimeout(()=>snd('dj_heal',.7),250);FX.shake+=4}
   function doSettle(){if(M_.settled)return;M_.settled=true;M_.tl[M_.cur]+=100/PSPD;
-    if(M_.chest){if(!M_.chest.open&&!M_.chest.fail){M_.chest.fail=1;M_.anim={ty:'cfail',t:0};snd('dj_boss',.6)}let b=null;for(const k in M_.tl)if(k!=='M'&&(b===null||M_.tl[k]<M_.tl[b]))b=k;M_.nextP=+b;M_.T=M_.tl[b];return}
+    if(M_.chest){if(M_.chest.pre)delete M_.chest.pre;else if(!M_.chest.open&&!M_.chest.fail){M_.chest.fail=1;M_.anim={ty:'cfail',t:0};snd('dj_boss',.6)}let b=null;for(const k in M_.tl)if(k!=='M'&&(b===null||M_.tl[k]<M_.tl[b]))b=k;M_.nextP=+b;M_.T=M_.tl[b];return}
     for(let g=0;g<20;g++){const a=nextActor(M_.tl);if(a==='M'){M_.monQ++;M_.T=M_.tl.M;M_.tl.M+=100/M_.mon.spd}else{M_.nextP=+a;M_.T=M_.tl[a];break}}}
   function strike(){const m=M_.mon;let a=m.atk;if(m.k==='demon'&&m.hp<m.max/2)a=Math.round(a*1.5);
     let absorbed=0;if(m.k!=='spectre'&&M_.guard>0){absorbed=Math.round(a*M_.guard);a-=absorbed}a=Math.max(0,a-M_.armor);
@@ -2187,7 +2187,7 @@ const BESTIAIRE=(()=>{
         if(A.t>A.n*per+.15){M_.anim=null;M_.lunge=0;if(M_.mon.k==='succube'&&!M_.dead){deal(M_.mon);FX.texts.push({x:BX,y:BY-420,t:'Ses secteurs changent !',life:1.6})}}}
       else if(A.ty==='die'&&A.t>1.2){M_.anim={ty:'walk',t:0};snd('dj_steps',.9)}
       else if(A.ty==='walk'&&A.t>1.8){M_.hp=Math.min(MAXHP,M_.hp+15);FX.texts.push({x:330,y:760,t:'+15 repos',life:1.4});M_.monQ=0;
-        if(!A.fromChest&&!M_.lastChest&&rnd()<.3){M_.lastChest=true;M_.chest={n:1+Math.floor(rnd()*20),marks:0};M_.anim={ty:'cin',t:0};delete M_.tl.M;snd('dj_steps',.4)}
+        if(!A.fromChest&&!M_.lastChest&&rnd()<.3){M_.lastChest=true;M_.chest={n:1+Math.floor(rnd()*20),marks:0};M_.anim={ty:'cin',t:0};delete M_.tl.M;M_.queue.length=0;if(App.screen==='play'&&App.vd>0){M_.chest.pre=1;App.screen='settle';App.settleAt=clock;doSettle()}snd('dj_steps',.4)}
         else{M_.lastChest=!!A.fromChest;M_.chest=null;M_.stage++;spawn()}}
       else if(A.ty==='cin'&&A.t>1){M_.anim=null;while(M_.queue.length&&!M_.anim)apply(M_.queue.shift())}
       else if(A.ty==='copen'&&A.t>2.6){M_.anim={ty:'walk',t:0,fromChest:1};snd('dj_steps',.9)}
@@ -2224,8 +2224,11 @@ const BESTIAIRE=(()=>{
     const k=360/ic.naturalWidth,im=tintC(C.open?io:ic),w=im.naturalWidth*k,h=im.naturalHeight*k,hc=ic.naturalHeight*k;
     if(C.open){const g=ctx.createRadialGradient(0,-hc*.75,10,0,-hc*.75,300);g.addColorStop(0,'rgba(255,220,140,.7)');g.addColorStop(1,'rgba(255,200,100,0)');ctx.fillStyle=g;ctx.fillRect(-320,-h-200,640,h+200)}
     ctx.drawImage(im,-w/2,-h,w,h);
-    if(!C.open){const py=-hc-14;ctx.fillStyle='rgba(10,8,6,.82)';ctx.beginPath();ctx.arc(0,py,46,0,7);ctx.fill();ctx.strokeStyle='#c9a24a';ctx.lineWidth=4;ctx.stroke();
-      ctx.font=G(54);ctx.textAlign='center';ctx.fillStyle='#f3dfa6';ctx.fillText(C.n,0,py+19)}
+    if(!C.open){const py=-hc*.8,pw=C.n>9?96:76,ph=64;ctx.save();ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=8;ctx.shadowOffsetY=3;
+      const g=ctx.createLinearGradient(0,py-ph/2,0,py+ph/2);g.addColorStop(0,'#c9a45a');g.addColorStop(.45,'#8f6a2c');g.addColorStop(1,'#5a3f18');ctx.fillStyle=g;rr(-pw/2,py-ph/2,pw,ph,8);ctx.fill();ctx.restore();
+      ctx.strokeStyle='#3a2810';ctx.lineWidth=3;rr(-pw/2,py-ph/2,pw,ph,8);ctx.stroke();ctx.strokeStyle='rgba(255,230,170,.35)';ctx.lineWidth=1.5;rr(-pw/2+5,py-ph/2+5,pw-10,ph-10,5);ctx.stroke();
+      ctx.fillStyle='#2a1a08';for(const dx of[-pw/2+9,pw/2-9])for(const dy of[-ph/2+9,ph/2-9]){ctx.beginPath();ctx.arc(dx,py+dy,2.6,0,7);ctx.fill()}
+      ctx.font=G(44);ctx.textAlign='center';ctx.fillStyle='rgba(255,225,160,.35)';ctx.fillText(C.n,0,py+17);ctx.fillStyle='#24160a';ctx.fillText(C.n,0,py+15)}
     else{const u=A&&A.ty==='copen'?Math.min(1,A.t/1.2):1,ii=BI['item_'+C.item.k];ctx.globalAlpha=al*u;
       if(okI(ii)){const q=170/Math.max(ii.naturalWidth,ii.naturalHeight),iw=ii.naturalWidth*q,ih=ii.naturalHeight*q,cy=-hc*.7-u*hc*.38;ctx.drawImage(ii,-iw/2,cy-ih/2,iw,ih)}
       else{ctx.font=F(400,110);ctx.textAlign='center';ctx.fillText(C.item.ic,0,-hc-60-u*60)}ctx.globalAlpha=al}
