@@ -20,6 +20,7 @@ import android.bluetooth.le.ScanSettings;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ActivityInfo;
 import android.location.LocationManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -164,6 +165,9 @@ public class MainActivity extends Activity {
     /* ------------------------------------------------------------------ */
 
     private class Bridge {
+        @JavascriptInterface
+        public void setLandscape(boolean on) { ui.post(() -> setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_USER)); }
+
         @JavascriptInterface
         public void connect() { ui.post(() -> { if (!connected) { device = null; failCount = 0; attempt = 0; lastCode = 0; closeGatt(); } startConnect(); }); }
 
