@@ -215,7 +215,14 @@ public class MainActivity extends Activity {
         public void setLandscape(boolean on) { ui.post(() -> setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_USER)); }
 
         @JavascriptInterface
-        public void connect() { ui.post(() -> { if (!connected) { device = null; failCount = 0; attempt = 0; lastCode = 0; closeGatt(); } startConnect(); }); }
+        public void connect() { ui.post(() -> {
+            if (connected) return;
+            // relance manuelle : on repart de zéro, en visant directement la dernière cible connue (évite les recherches répétées que Android bride)
+            stopScan(); failCount = 0; attempt = 0; lastCode = 0; closeGatt(); device = null;
+            String addr = getSharedPreferences("ble", MODE_PRIVATE).getString("addr", null);
+            if (addr != null && adapter != null) { try { device = adapter.getRemoteDevice(addr); } catch (Exception ignored) { device = null; } }
+            startConnect();
+        }); }
 
         @JavascriptInterface
         public void disconnect() { ui.post(() -> { wantConnection = false; stopScan(); closeGatt(); status("disconnected", ""); }); }
@@ -377,7 +384,7 @@ public class MainActivity extends Activity {
         if (!was) failCount++;
         if (failCount >= 4 || device == null) {
             failCount = 0; device = null;
-            ui.postDelayed(() -> { if (wantConnection && !connected && !scanning) startConnect(); }, 800);
+            ui.postDelayed(() -> { if (wantConnection && !connected && !scanning) startConnect(); }, 2500);
         } else {
             final BluetoothDevice d = device;
             ui.postDelayed(() -> { if (wantConnection && !connected && d != null) connectGatt(d); }, was ? 1500 : 1200);
@@ -479,6 +486,7 @@ public class MainActivity extends Activity {
     private void markConnected() {
         if (connected) return;
         connected = true; failCount = 0; attempt = 0; lastCode = 0; connectToken++;
+        try { if (gatt != null) getSharedPreferences("ble", MODE_PRIVATE).edit().putString("addr", gatt.getDevice().getAddress()).apply(); } catch (Exception ignored) { }
         status("connected", "");
         pumpWrites();
     }
