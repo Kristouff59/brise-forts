@@ -383,7 +383,7 @@ body.th-derby #toast::before{box-shadow:inset 0 0 0 3px #c8923e,0 10px 30px rgba
   <div class="hero">
     <div class="logo"><span class="slab">Darts Arcade</span><span class="tag">Fléchettes · Granboard</span></div>
     <div class="hnav"><button class="btn sm" id="openPlayers"><svg viewBox="0 0 24 24" class="i"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.6.2 4.5 1.9 5 5"/></svg>Joueurs</button>
-    <div class="bt" id="btRow"><span class="stat"><i class="dot"></i><span id="btTxt">Granboard non connectée</span></span><button class="btn sm" id="btBtn">Connecter</button></div></div>
+    <div class="bt" id="btRow"><span class="stat"><i class="dot"></i><span id="btTxt">Granboard non connectée</span></span><button class="btn sm" id="btBtn">Connecter</button></div><div class="bt" id="hueRow"><span class="stat"><i class="dot"></i><span id="hueTxt">Philips Hue</span></span><button class="btn sm" id="hueBtn">Configurer</button></div></div>
   </div>
   <div class="games">
     <button class="gcard" data-play="siege" style="--c:#ffb020">
@@ -449,6 +449,23 @@ body.th-derby #toast::before{box-shadow:inset 0 0 0 3px #c8923e,0 10px 30px rgba
 <section class="scr" id="players"><div class="wrap">
   <div class="topbar"><button class="ico" id="plBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="slab">Joueurs</span><span class="sp"></span><button class="btn sm pri" id="plNew">+ Nouveau joueur</button></div>
   <div class="ptiles enter" id="ptiles"></div>
+</div></section>
+
+<!-- Philips Hue -->
+<section class="scr" id="hue"><div class="wrap">
+  <div class="topbar"><button class="ico" id="hueBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="slab">Philips Hue</span></div>
+  <div class="pgrid enter">
+    <div class="pcard c12"><h4 class="lbl">Pont Hue</h4>
+      <div class="kv" id="hueSt" style="margin-bottom:12px"></div>
+      <div class="field"><label class="lbl" for="hueIp">Adresse du pont</label><input id="hueIp" inputmode="decimal" autocomplete="off" placeholder="192.168.1.20"></div>
+      <div class="danger-row" style="justify-content:flex-start"><button class="btn sm" id="hueFind">Chercher le pont</button><button class="btn sm pri" id="huePair">Associer</button></div>
+    </div>
+    <div class="pcard c12" id="hueRoomsCard"><h4 class="lbl">Pièce à éclairer</h4><div class="seg" id="hueRooms"></div></div>
+    <div class="pcard c12"><h4 class="lbl">Effets</h4>
+      <div class="seg" id="hueOn"><button data-v="1">Activés</button><button data-v="0">Désactivés</button></div>
+      <div class="danger-row" style="justify-content:flex-start;margin-top:14px"><button class="btn sm" id="hueTest">Tester</button></div>
+    </div>
+  </div>
 </div></section>
 
 <!-- fiche joueur -->
@@ -2735,7 +2752,7 @@ function announce(show,begin){show();App.screen='hand';App.shownAt=clock;App.ann
 $('nextPrompt').onclick=()=>{audio();goNext()};
 
 function finalScreen(){
-  const S=App.S,multi=S.players.length>1;App.screen='final';App.shownAt=clock;hideScene('mFort');hideBand();
+  try{HUE.win()}catch(e){}const S=App.S,multi=S.players.length>1;App.screen='final';App.shownAt=clock;hideScene('mFort');hideBand();
   const T=S.players.map((p,i)=>({p,i,t:S.res[i].reduce((a,r)=>a+(r?r.score:0),0),st:S.res[i].reduce((a,r)=>a+(r?r.stars:0),0)})).sort((a,b)=>b.t-a.t);
   let prevBest=0;T.forEach((x,k)=>{const rk=T.findIndex(y=>y.t===x.t)+1;const s=ST.get(x.p.id);if(k===0)prevBest=s.best[S.game]||0;ST.game(x.p.id,S.game,x.t,rk,S.players.length,S.levels.length,x.t,fmt(x.t)+' pts')});
   const w=T[0],rec=w.t>prevBest;
@@ -2749,7 +2766,7 @@ function finalScreen(){
   $('rHint').textContent='';$('rHint').parentNode.style.display='none';App.resultDefault=()=>{hideScene('mFinal');newSession(S.game)};
   const sc=$('mFinal');sc.classList.remove('on','out');void sc.offsetWidth;sc.classList.add('on');SFX.win();LED.wave();
 }
-function goHome(){setTheme(null);document.body.classList.remove('ownhud');
+function goHome(){setTheme(null);try{hide('hue')}catch(e){}document.body.classList.remove('ownhud');
   if(App.S&&App.screen!=='final')ST.save();
   App.mod=null;App.S=null;App.screen='home';['mFinal','mPause','mFort','band'].forEach(x=>$(x).classList.remove('on','out'));
   ['players','player','setup'].forEach(hide);hide('hud');document.body.classList.remove('ingame');$('tb').classList.remove('on');LED.clear();renderHome();show('home');replay($('homeIn'));resize()}
@@ -2767,7 +2784,7 @@ App.dart=h=>{
   if(App.screen!=='play'||App.paused)return;
   if(h.n===25&&BULL[App.S.game]){const o=store.get('bull_'+App.S.game,'all');if(o==='off'||(o==='db'&&h.m!==2))h={n:0,m:0,bullOff:1}}
   App.hitGood=true;
-  if(App.mod.dart(h)){ST.dart(App.S.players[App.S.cur].id,h);LED.hit(App.hitGood===false?{n:h.n,m:1}:h);ledRefresh(1500);App.vd++;updHud(true);drawTB();
+  if(App.mod.dart(h)){ST.dart(App.S.players[App.S.cur].id,h);LED.hit(App.hitGood===false?{n:h.n,m:1}:h);try{HUE.hit(h,App.hitGood!==false)}catch(e){}ledRefresh(1500);App.vd++;updHud(true);drawTB();
     if(App.vd>=3&&App.screen==='play'){App.screen='settle';App.settleAt=clock;if(App.S.duel&&App.mod.settle)App.mod.settle()}}
 };
 $('hMenu').onclick=()=>{if(App.screen!=='play'&&App.screen!=='settle')return;App.paused=true;const S=App.S;$('pauseSub').textContent=GNAME[S.game]+' · '+S.players[S.cur].name+(S.duel?'':' · Volée '+S.vol[S.cur]+' / 3');
@@ -2898,6 +2915,68 @@ function duelHud(){
 
 // orientation : menus en portrait autorisés, jeu en paysage
 {let last=null;const upd=()=>{const g=document.body.classList.contains('ingame');if(g===last)return;last=g;try{window.AndroidBLE&&AndroidBLE.setLandscape&&AndroidBLE.setLandscape(g)}catch(e){}};new MutationObserver(upd).observe(document.body,{attributes:true,attributeFilter:['class']});upd()}
+
+// ===================== Philips Hue : effets lumineux simples =====================
+const HUE=(()=>{let cfg={};try{cfg=JSON.parse(localStorage.getItem('hue')||'{}')}catch(e){}
+  const save=()=>{try{localStorage.setItem('hue',JSON.stringify(cfg))}catch(e){}};
+  let rid=0;const pend={};
+  window.__hue=(id,code,b64)=>{const f=pend[id];delete pend[id];if(!f)return;let t='';try{t=decodeURIComponent(escape(atob(b64)))}catch(e){}let j=null;try{j=JSON.parse(t)}catch(e){}f({code,j,t})};
+  const native=()=>!!(window.AndroidBLE&&AndroidBLE.hueHttp);
+  function http(m,url,body,key){return new Promise(r=>{if(!native())return r({code:0});const id=++rid;pend[id]=r;AndroidBLE.hueHttp(id,m,url,body?JSON.stringify(body):'',key||'');setTimeout(()=>{if(pend[id]){delete pend[id];r({code:-1})}},9000)})}
+  const api=(m,p,b)=>http(m,'https://'+cfg.ip+'/clip/v2/resource/'+p,b,cfg.key);
+  const ready=()=>cfg.ip&&cfg.key&&cfg.group&&cfg.on!==false;
+  // file d'envoi : au plus une commande toutes les 280 ms, la dernière remplace celles en attente
+  let q=null,busy=false;function put(body){if(!ready())return;q=body;pump()}
+  function pump(){if(busy||!q)return;const b=q;q=null;busy=true;api('PUT','grouped_light/'+cfg.group,b).then(()=>setTimeout(()=>{busy=false;pump()},280))}
+  const XY={gold:{x:.52,y:.41},red:{x:.68,y:.31},green:{x:.17,y:.70},blue:{x:.15,y:.06},pink:{x:.45,y:.21},white:null};
+  const st=(br,col,dur)=>{const o={on:{on:true},dimming:{brightness:br},dynamics:{duration:dur||0}};if(col&&XY[col])o.color={xy:XY[col]};else o.color_temperature={mirek:col==='cool'?220:370};return o};
+  const BASE=()=>st(35,'warm',300);
+  let timers=[];const clear=()=>{timers.forEach(clearTimeout);timers=[]};
+  function seq(steps){clear();let t=0;for(const [d,b] of steps){timers.push(setTimeout(()=>put(b),t));t+=d}timers.push(setTimeout(()=>put(BASE()),t))}
+  let snap=null,inGame=false;
+  async function game(on){if(!ready())return;if(on&&!inGame){inGame=true;snap=null;
+      const r=await api('GET','light');if(r.j&&r.j.data){snap=r.j.data.filter(l=>(cfg.lights||[]).includes(l.id)).map(l=>({id:l.id,on:l.on,dimming:l.dimming&&{brightness:l.dimming.brightness},color:l.color&&l.color.xy&&{xy:l.color.xy},ct:l.color_temperature&&l.color_temperature.mirek_valid?{mirek:l.color_temperature.mirek}:null}))}
+      put(BASE())}
+    else if(!on&&inGame){inGame=false;clear();q=null;if(!snap)return;
+      for(const l of snap){const b={on:l.on,dynamics:{duration:400}};if(l.dimming)b.dimming=l.dimming;if(l.ct)b.color_temperature=l.ct;else if(l.color)b.color=l.color;await api('PUT','light/'+l.id,b);await new Promise(r=>setTimeout(r,120))}snap=null}}
+  function hit(h,good){if(!ready()||!inGame)return;
+    if(!good||h.n===0)return seq([[380,st(6,'warm',0)]]);
+    if(h.n===25)return seq([[300,st(100,'red',0)],[300,st(100,'green',0)],[300,st(100,'blue',0)]]);
+    if(h.m===3)return seq([[220,st(100,'gold',0)],[160,st(30,'gold',0)],[400,st(100,'gold',0)]]);
+    if(h.m===2)return seq([[180,st(100,'cool',0)],[140,st(30,'warm',0)],[300,st(100,'cool',0)]]);
+    seq([[260,st(90,'cool',0)]])}
+  function win(){if(!ready()||!inGame)return;const s=[];['gold','pink','green','blue','gold','red'].forEach(c=>{s.push([350,st(100,c,0)]);s.push([200,st(20,c,0)])});seq(s)}
+  // ---------- écran de réglages ----------
+  const $=id=>document.getElementById(id);
+  function row(){const r=$('hueRow');if(!r)return;const ok=cfg.ip&&cfg.key;r.classList.toggle('ok',!!(ok&&cfg.group&&cfg.on!==false));$('hueTxt').textContent=!ok?'Philips Hue non associé':!cfg.group?'Philips Hue : choisir une pièce':cfg.on===false?'Philips Hue : effets désactivés':'Philips Hue · '+(cfg.groupName||'')}
+  function stat(t){$('hueSt').textContent=t}
+  function render(){$('hueIp').value=cfg.ip||'';stat(!native()?'Disponible seulement dans l’appli Android.':!cfg.ip?'Cherche le pont ou tape son adresse.':!cfg.key?'Pont trouvé. Appuie sur Associer.':'Pont associé ('+cfg.ip+').');
+    [...$('hueOn').children].forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===(cfg.on!==false)));if(cfg.key)rooms();else $('hueRooms').innerHTML='';row()}
+  async function find(){stat('Recherche du pont…');const r=await http('GET','https://discovery.meethue.com/');
+    if(r.j&&r.j[0]&&r.j[0].internalipaddress){cfg.ip=r.j[0].internalipaddress;save();render()}else stat('Pont introuvable automatiquement : tape son adresse (dans l’appli Hue : Réglages › Mes ponts Hue).')}
+  let pairing=false;async function pair(){const ip=$('hueIp').value.trim();if(!ip)return stat('Indique d’abord l’adresse du pont.');cfg.ip=ip;save();if(pairing)return;pairing=true;
+    for(let i=30;i>0;i-=2){stat('Appuie sur le gros bouton du pont… ('+i+' s)');
+      const r=await http('POST','https://'+ip+'/api',{devicetype:'darts_arcade#android',generateclientkey:true});
+      const s=r.j&&r.j[0];if(s&&s.success&&s.success.username){cfg.key=s.success.username;save();pairing=false;stat('Associé !');return render()}
+      if(r.code<=0){pairing=false;return stat('Pont injoignable à cette adresse.')}
+      await new Promise(x=>setTimeout(x,2000))}
+    pairing=false;stat('Temps écoulé : appuie sur le bouton du pont puis réessaie.')}
+  async function rooms(){const [a,b,l]=await Promise.all([api('GET','room'),api('GET','zone'),api('GET','light')]);const box=$('hueRooms');
+    if(!a.j||!a.j.data){box.innerHTML='';if(a.code===403||a.code===401){cfg.key='';save();render()}return}
+    const lights=(l.j&&l.j.data)||[],list=[];
+    for(const g of [...a.j.data,...((b.j&&b.j.data)||[])]){const gl=(g.services||[]).find(s=>s.rtype==='grouped_light');if(!gl)continue;
+      const ch=(g.children||[]).map(c=>c.rid),ids=lights.filter(x=>ch.includes(x.id)||(x.owner&&ch.includes(x.owner.rid))).map(x=>x.id);
+      list.push({name:g.metadata&&g.metadata.name||'?',group:gl.rid,lights:ids})}
+    box.innerHTML='';for(const g of list){const bt=document.createElement('button');bt.textContent=g.name;bt.classList.toggle('on',g.group===cfg.group);
+      bt.onclick=()=>{cfg.group=g.group;cfg.groupName=g.name;cfg.lights=g.lights;save();render()};box.appendChild(bt)}
+    if(!list.length)box.textContent='Aucune pièce trouvée sur le pont.'}
+  function open(){App.screen='hue';['home','players','player'].forEach(i=>{try{hide(i)}catch(e){}});show('hue');render()}
+  function wire(){if(!$('hueBtn'))return;$('hueBtn').onclick=open;$('hueBack').onclick=goHome;$('hueFind').onclick=find;$('huePair').onclick=pair;
+    $('hueOn').onclick=e=>{const b=e.target.closest('button');if(!b)return;cfg.on=b.dataset.v==='1';save();render()};
+    $('hueTest').onclick=async()=>{if(!(cfg.ip&&cfg.key&&cfg.group))return stat('Associe le pont et choisis une pièce d’abord.');if(inGame)return;stat('Test en cours…');await game(true);win();setTimeout(async()=>{await game(false);stat('Test terminé.')},4600)};row()}
+  wire();
+  {let last=false;new MutationObserver(()=>{const g=document.body.classList.contains('ingame');if(g!==last){last=g;game(g)}}).observe(document.body,{attributes:true,attributeFilter:['class']})}
+  return {hit,win,game,open}})();
 /* --- cible tactile --- */
 const tb=$('tb'),tbx=tb.getContext('2d'),TR={db:.07,sb:.15,ti:.5,to:.62,di:.86};
 function drawTB(){

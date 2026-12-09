@@ -21,6 +21,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ActivityInfo;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.ByteArrayOutputStream;
+import java.net.URL;
+import java.net.HttpURLConnection;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
 import android.location.LocationManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -165,6 +174,43 @@ public class MainActivity extends Activity {
     /* ------------------------------------------------------------------ */
 
     private class Bridge {
+        // Philips Hue : requêtes HTTPS vers le pont du réseau local (certificat auto-signé accepté uniquement pour une adresse locale)
+        @JavascriptInterface
+        public void hueHttp(final int id, final String method, final String url, final String body, final String key) {
+            new Thread(() -> {
+                int code = 0; String out = "";
+                try {
+                    URL u = new URL(url);
+                    HttpURLConnection c = (HttpURLConnection) u.openConnection();
+                    String h = u.getHost();
+                    boolean local = h.startsWith("192.168.") || h.startsWith("10.") || h.matches("^172\\.(1[6-9]|2[0-9]|3[01])\\..*");
+                    if (c instanceof HttpsURLConnection && local) {
+                        SSLContext ctx = SSLContext.getInstance("TLS");
+                        ctx.init(null, new TrustManager[]{ new X509TrustManager() {
+                            public void checkClientTrusted(java.security.cert.X509Certificate[] a, String b) {}
+                            public void checkServerTrusted(java.security.cert.X509Certificate[] a, String b) {}
+                            public java.security.cert.X509Certificate[] getAcceptedIssuers() { return new java.security.cert.X509Certificate[0]; }
+                        }}, new java.security.SecureRandom());
+                        ((HttpsURLConnection) c).setSSLSocketFactory(ctx.getSocketFactory());
+                        ((HttpsURLConnection) c).setHostnameVerifier((hn, ss) -> true);
+                    }
+                    c.setConnectTimeout(4000); c.setReadTimeout(6000);
+                    c.setRequestMethod(method);
+                    if (key != null && key.length() > 0) c.setRequestProperty("hue-application-key", key);
+                    if (body != null && body.length() > 0) {
+                        c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
+                        OutputStream os = c.getOutputStream(); os.write(body.getBytes("UTF-8")); os.close();
+                    }
+                    code = c.getResponseCode();
+                    InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                    if (is != null) { ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n; while ((n = is.read(buf)) > 0) bo.write(buf, 0, n); is.close(); out = bo.toString("UTF-8"); }
+                    c.disconnect();
+                } catch (Exception e) { code = -1; out = String.valueOf(e.getMessage()); }
+                String b64 = Base64.encodeToString(out.getBytes(java.nio.charset.StandardCharsets.UTF_8), Base64.NO_WRAP);
+                js("window.__hue&&window.__hue(" + id + "," + code + ",'" + b64 + "')");
+            }).start();
+        }
+
         @JavascriptInterface
         public void setLandscape(boolean on) { ui.post(() -> setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_USER)); }
 
