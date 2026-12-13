@@ -6786,7 +6786,7 @@ const BOWLING=(()=>{
   function beginTurn(){const p=P();M_.phase='roll';if(!M_.bonus){p.x0=0;if(!p.fr.length||frameDone(p))p.fr.push([]);if(glOk)B3D.rack()}M_.queue=[];if(glOk)B3D.placeBall(0)}
   const latX=h=>{if(h.n===25)return 0;const i=ORDER.indexOf(h.n);return Math.sin(i*Math.PI/10)};
   function dart(h){if(!M_||h.btn)return false;if(M_.phase==='wait'||M_.phase==='done')return false;M_.lastShot=M_.t;
-    if(M_.busy){M_.queue.push(h);return true}return act(h)}
+    if(M_.busy||ZF>1.03){M_.queue.push(h);return true}return act(h)}
   function act(h){const p=P();
     if(M_.phase==='roll'){launch(h);return true}return false}
   // chaque quille porte un numéro de la cible : on vise la quille touchée ; les autres numéros visent entre les quilles ou vers les bords
@@ -6800,11 +6800,12 @@ const BOWLING=(()=>{
     const xa=x0+(xt-x0)*PZ/zt;
     if(glOk)B3D.launch(x0,xa,v);M_.busy=true;M_.settleT=0;M_.hitS=false;M_.gutS=false;M_.rollT=0;snd('bw_roll',.55)}
   function step(){const dt=STEP/1000;M_.t+=dt;if(M_.msgT>0)M_.msgT-=dt;
+    if(!M_.busy&&M_.queue.length&&ZF<=1.03&&M_.phase==='roll')act(M_.queue.shift());
     if(M_.busy){M_.rollT+=dt;if(glOk){B3D.step(dt);M_.st=B3D.state()}else M_.st={z:99,moving:false,down:0,gut:true};const st=M_.st;
       if(st.hit&&!M_.hitS){M_.hitS=true;snd('bw_crash',.9)}if(st.gut&&!M_.gutS){M_.gutS=true;snd('bw_gutter',.6)}
       const passed=st.z>PZ+.9||(st.gut&&st.z>PZ)||st.stopped;if(passed)M_.passT=(M_.passT||0)+dt;else M_.passT=0;
       if((passed&&(!st.moving||M_.passT>3.5))||M_.rollT>12){M_.settleT+=dt;if(M_.settleT>.7)finishRoll()}else M_.settleT=0}}
-  function finishRoll(){M_.busy=false;const p=P(),f=p.fr[p.fr.length-1],k=p.fr.length-1;
+  function finishRoll(){M_.busy=false;M_.holdT=M_.t+1.1;const p=P(),f=p.fr[p.fr.length-1],k=p.fr.length-1;
     const n=M_.st?M_.st.down:0;f.push(n);
     let msg='',fresh=false;
     if(f.length===1&&n===10){msg='STRIKE !';fresh=true}
@@ -6813,12 +6814,11 @@ const BOWLING=(()=>{
     else if(k===last()&&f.length===3&&n===10){msg='STRIKE !'}
     else msg=n===0?(M_.st&&M_.st.gut?'Rigole':'Aucune quille'):n+' quille'+(n>1?'s':'');
     M_.msg=msg;M_.msgT=2.2;if(msg.endsWith('!'))try{App.toast(msg,M_.players[M_.cur].name)}catch(e){}
-    if(frameDone(p)){M_.phase='done';if(App.screen==='play'){App.screen='settle';App.settleAt=clock}return}
+    if(frameDone(p)){M_.phase='done';M_.queue=[];if(App.screen==='play'){App.screen='settle';App.settleAt=clock}return}
     if(glOk){if(fresh)B3D.rack();else B3D.removeFallen();B3D.placeBall(0)}
-    if(M_.queue.length){M_.phase='roll';act(M_.queue.shift());return}
     if(App.vd>=3){M_.bonus=true;M_.phase='roll';if(App.screen==='play'){App.screen='settle';App.settleAt=clock}return}
     M_.phase='roll'}
-  function idle(){return !M_.busy&&M_.t-M_.lastShot>.4&&(M_.msgT<=.6)}
+  function idle(){return !M_.busy&&!M_.queue.length&&ZF<=1.03&&M_.t-M_.lastShot>.4&&(M_.msgT<=.6)}
   function endTurn(){if(M_.bonus&&M_.phase==='roll')return 'next';M_.bonus=false;M_.phase='wait';
     const allDone=M_.ps.every(p=>p.fr.length>=M_.len&&frameDone(p));return allDone?'over':'next'}
   function advance(){if(M_.bonus)return true;M_.cur=(M_.cur+1)%M_.n;return true}
@@ -6835,16 +6835,24 @@ const BOWLING=(()=>{
   function guideAim(X){const F=prj(0,PZ,0);X.save();X.textAlign='center';X.textBaseline='middle';
     TOPN.forEach((n,i)=>{const q={x:F.x+(i-5)*38,y:F.y+46},r=16;X.fillStyle='rgba(10,10,14,.78)';X.beginPath();X.arc(q.x,q.y,r,0,7);X.fill();
       X.strokeStyle='#ffd166';X.lineWidth=2;X.stroke();X.fillStyle='#fff';X.font='800 17px Inter,system-ui,sans-serif';X.fillText(n,q.x,q.y+1)});X.restore()}
-  let ZF=1;
-  function render(){const st=M_.st,bz=M_.busy&&st?st.z:0;
-    const tgt=M_.busy?1+1.35*Math.max(0,Math.min(1,(bz-5)/11)):1;if(M_.busy)ZF+=(Math.max(tgt,ZF)-ZF)*.08;else ZF+=(1-ZF)*.08;
-    const F=prj(0,PZ+.3,0),k=(ZF-1)/1.35,fx=F.x+(800-F.x)*k,fy=F.y+(560-F.y)*k;
-    ctx.setTransform(view.s,0,0,view.s,view.ox,view.oy);ctx.save();ctx.translate(fx,fy);ctx.scale(ZF,ZF);ctx.translate(-F.x,-F.y);
+  // caméra : zoom doux qui suit la boule puis cadre les quilles, garde le cadrage pendant la chute puis revient en douceur
+  let ZF=1,FXo=0,lastT=0;
+  const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+  function camStep(){const dt=Math.min(.05,Math.max(0,M_.t-lastT));lastT=M_.t;const st=M_.st;let tgt=1,fx=0;
+    if(M_.busy&&st){const t=smooth((st.z-2.5)/(PZ-2.5));tgt=1+1.7*t;fx=(st.gut?0:st.x)*(1-t)}
+    else if(M_.t<(M_.holdT||0))tgt=ZF;
+    const k=1-Math.exp(-dt*(M_.busy?5:2.6));ZF+=(tgt-ZF)*k;FXo+=(fx-FXo)*k;if(Math.abs(ZF-1)<.002)ZF=1}
+  function render(){camStep();
+    // la piste remplit tout l'écran (on rogne le haut plutôt que de laisser des bandes noires)
+    const cw=ctx.canvas.width,ch=ctx.canvas.height,s2=Math.max(cw/1600,ch/900),ox2=(cw-1600*s2)/2,oy2=ch-900*s2+Math.min(45*s2,Math.max(0,900*s2-ch));
+    ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#0d0a08';ctx.fillRect(0,0,cw,ch);
+    const F=prj(0,PZ+.3,0),F0=prj(FXo,PZ*.5,0),k=(ZF-1)/1.7,ax=F.x+(F0.x-F.x)*(1-k)*.0,fx=F.x+(800-F.x)*k,fy=F.y+(560-F.y)*k;
+    ctx.setTransform(s2,0,0,s2,ox2,oy2);ctx.save();ctx.translate(fx,fy);ctx.scale(ZF,ZF);ctx.translate(-F.x,-F.y);
     if(okI(BI.bg))ctx.drawImage(BI.bg,0,0,1600,900);else{ctx.fillStyle='#1a120a';ctx.fillRect(0,0,1600,900)}
     ctx.restore();
-    if(glOk){const q=Math.max(.5,Math.min(1,view.s)),w=Math.round(1600*q),h=Math.round(900*q);
+    if(glOk){const q=Math.max(.5,Math.min(1,s2)),w=Math.round(1600*q),h=Math.round(900*q);
       const f=FX*K*ZF,cx=(CX*K-F.x)*ZF+fx,cy=(VY*K-F.y)*ZF+fy;B3D.render(w,h,f,cx,cy);ctx.drawImage(GL,0,0,1600,900)}
-    drawFx()}
+    ctx.setTransform(view.s,0,0,view.s,view.ox,view.oy);drawFx()}
   function gui(){if(!M_)return;const {W,H}=UIK(),X=ctx,p=P();const s=total(p);
     // feuille de score du joueur en cours
     const fw=Math.min(78,(W-80)/(M_.len+1.6)),x0=W/2-(fw*(M_.len+1.6))/2,y0=18,hh=74;
@@ -6874,7 +6882,7 @@ const BOWLING=(()=>{
   return {id:'bowling',ownHud:true,gui,name:'Bowling',duel:true,
     lengths:[['5 frames',5],['10 frames',10]],lenLabel:n=>n+' frames',
     newMatch,turn,beginTurn,dart,step,render,idle,endTurn,advance,scores,results,hud,leds,settle,
-    card(c){return !!c.dataset.thumb},unit:v=>v+' pts',hasGuide:false,__dbg:{M:()=>M_}};
+    card(c){return !!c.dataset.thumb},unit:v=>v+' pts',hasGuide:false,__dbg:{M:()=>M_,Z:()=>ZF}};
 })();
 /* ================================================================
    Interfaces propres à chaque jeu (remplacent la barre commune)
