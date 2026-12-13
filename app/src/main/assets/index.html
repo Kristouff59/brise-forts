@@ -2525,11 +2525,12 @@ const BOWLING=(()=>{
   const okI=im=>im&&im.complete&&im.naturalWidth>0;
   const snd=(k,v=.8)=>{try{play(k,v)}catch(e){}};
   // dimensions réelles (mètres)
-  const HALF=.527,BR=.109,PR=.06,PZ=18.29,ROW=.2639,SP=.1524,PIT=19.35,BM=6.5,PM=1.5;
+  const HALF=.527,BR=.109,PR=.06,PZ=18.29,ROW=.2639,SP=.1524,PIT=19.32,BM=6.5,PM=1.5;
   const RACK=[[0,0],[-1,1],[1,1],[-2,2],[0,2],[2,2],[-3,3],[-1,3],[1,3],[3,3]].map(([c,r])=>({x:c*SP,z:PZ+r*ROW}));
   // projection mesurée sur le décor (image 1024 px → monde ×1.5625)
   const K=1.5625,VY=127,FY=2301,Z0=5.93,FX=2983,CX=512;
-  const prj=(x,z,h)=>{const d=z+Z0;return {x:(CX+FX*x/d)*K,y:(VY+(FY-FX*(h||0))/d)*K,s:FX/d*K}};
+  // au niveau des quilles, on relève un peu les rangées du fond (vue légèrement plongeante) pour bien voir le triangle
+  const prj=(x,z,h)=>{const d=z+Z0,e=Math.max(0,Math.min(z,PZ+.85)-(PZ-.6))*.22;return {x:(CX+FX*x/d)*K,y:(VY+(FY-FX*((h||0)+e))/d)*K,s:FX/d*K}};
   let M_=null;
   const P=()=>M_.ps[M_.cur];
   function newPlayer(){return {fr:[],x0:0,hasPos:false}}
@@ -2571,7 +2572,7 @@ const BOWLING=(()=>{
     const nx=dx/d,nz=dz/d,ov=m-d,ti=ma+mb;a.x-=nx*ov*mb/ti;a.z-=nz*ov*mb/ti;b.x+=nx*ov*ma/ti;b.z+=nz*ov*ma/ti;
     const rv=(b.vx-a.vx)*nx+(b.vz-a.vz)*nz;if(rv>0)return 0;const j=-(1+e)*rv/(1/ma+1/mb);
     a.vx-=j*nx/ma;a.vz-=j*nz/ma;b.vx+=j*nx/mb;b.vz+=j*nz/mb;return -rv}
-  function knock(p,sp){if(p.st)return;p.st=1;p.dir=p.vx>=0?1:-1;p.vup=Math.min(2.2,.25+sp*.22);p.dth=3+sp*1.3}
+  function knock(p,sp){if(p.st)return;p.st=1;p.dir=p.vx>=0?1:-1;p.vup=Math.min(.9,sp*.09);p.dth=2.4+sp*.55}
   function phys(dt){const b=M_.ball,pins=M_.pins;
     if(b&&!b.done){b.x+=b.vx*dt;b.z+=b.vz*dt;b.rot+=Math.hypot(b.vx,b.vz)*dt/BR;
       if(!b.gut&&Math.abs(b.x)>HALF+.02&&b.z<PZ-.3){b.gut=true;b.x=Math.sign(b.x)*(HALF+.1);b.vx=0;snd('bw_gutter',.6)}
@@ -2579,15 +2580,15 @@ const BOWLING=(()=>{
       if(b.z>PIT){b.done=true}}
     for(const p of pins){if(p.out)continue;
       if(p.st===0){p.vx*=Math.pow(.02,dt);p.vz*=Math.pow(.02,dt)}
-      else{const sp=Math.hypot(p.vx,p.vz),dec=(p.up>0?.4:3.2)*dt;if(sp>dec){p.vx-=p.vx/sp*dec;p.vz-=p.vz/sp*dec}else{p.vx=p.vz=0}
+      else{const sp=Math.hypot(p.vx,p.vz),dec=(p.up>0?.6:p.th<1.2?2.5:5.5)*dt;if(sp>dec){p.vx-=p.vx/sp*dec;p.vz-=p.vz/sp*dec}else{p.vx=p.vz=0}
         p.th=Math.min(Math.PI/2,p.th+p.dth*dt);p.vup-=9.8*dt;p.up=Math.max(0,p.up+p.vup*dt);if(p.up===0)p.vup=Math.abs(p.vup)>.6?-p.vup*.3:0}
       p.x+=p.vx*dt;p.z+=p.vz*dt;
       if(Math.abs(p.x)>.66){p.x=Math.sign(p.x)*.66;p.vx*=-.5;if(!p.st)knock(p,Math.abs(p.vx))}
       if(p.z>PIT||(Math.abs(p.x)>HALF+.05&&p.z<PZ-.4))p.out=true;
       if(p.z<PZ-1.2){p.vz=Math.abs(p.vz)*.3}}
-    if(b&&!b.done&&!b.gut){for(const p of pins){if(p.out||p.up>.3)continue;const r=coll(b,p,BR,p.st?.09:PR,BM,PM,.7);if(r>0){if(!M_.hit){M_.hit=true;snd('bw_crash',Math.min(1,.4+r*.08))}knock(p,Math.hypot(p.vx,p.vz))}}}
+    if(b&&!b.done&&!b.gut){for(const p of pins){if(p.out||p.up>.3)continue;const r=coll(b,p,BR,p.st?.09:PR,BM,PM,.6);if(r>0){if(!M_.hit){M_.hit=true;snd('bw_crash',Math.min(1,.4+r*.08))}knock(p,Math.hypot(p.vx,p.vz))}}}
     for(let i=0;i<pins.length;i++)for(let j=i+1;j<pins.length;j++){const a=pins[i],c=pins[j];if(a.out||c.out)continue;if(Math.abs(a.up-c.up)>.25)continue;
-      const r=coll(a,c,a.st?.09:PR,c.st?.09:PR,PM,PM,.6);if(r>.18){if(a.st&&!c.st)knock(c,Math.hypot(c.vx,c.vz));else if(c.st&&!a.st)knock(a,Math.hypot(a.vx,a.vz));else if(r>.5){knock(a,r);knock(c,r)}}}}
+      const r=coll(a,c,a.st?.09:PR,c.st?.09:PR,PM,PM,.45);if(r>.18){if(a.st&&!c.st)knock(c,Math.hypot(c.vx,c.vz));else if(c.st&&!a.st)knock(a,Math.hypot(a.vx,a.vz));else if(r>.5){knock(a,r);knock(c,r)}}}}
   function step(){const dt=STEP/1000;M_.t+=dt;if(M_.msgT>0)M_.msgT-=dt;
     if(M_.busy){for(let k=0;k<4;k++)phys(dt/4);const b=M_.ball;b.t+=dt;
       const moving=M_.pins.some(p=>!p.out&&(Math.abs(p.vx)+Math.abs(p.vz)>.03||p.up>0))||(b&&!b.done);
@@ -2620,14 +2621,14 @@ const BOWLING=(()=>{
   function hud(){const p=P();return {title:'Frame '+Math.min(M_.len,p.fr.length),text:total(p).s+' pts',prog:p.fr.length/M_.len}}
   function leds(){return []}
   // ---------- dessin ----------
-  function drawPin(X,p){const q=prj(p.x,p.z,p.up),im=BI.pin,il=BI.pinlay;if(!okI(im))return;
+  function drawPin(X,p){const fall=Math.max(0,p.z-19.1)/.22,q=prj(p.x,p.z,p.up-fall*.35),im=BI.pin,il=BI.pinlay;if(!okI(im))return;X.save();X.globalAlpha=1-Math.min(1,fall);
     const H=.381*q.s,W=H*im.naturalWidth/im.naturalHeight;
     const g=prj(p.x,p.z,0);X.fillStyle='rgba(0,0,0,.28)';X.beginPath();X.ellipse(g.x,g.y,W*.55,W*.18,0,0,7);X.fill();
-    if(p.st&&p.th>=Math.PI/2-.01&&okI(il)&&p.up<.02){const L=H*1.0,h2=L*il.naturalHeight/il.naturalWidth;X.save();X.translate(q.x,q.y-h2*.45);X.scale(p.dir,1);X.drawImage(il,-L/2,-h2/2,L,h2);X.restore();return}
-    X.save();X.translate(q.x,q.y);X.rotate(p.th*p.dir);X.drawImage(im,-W/2,-H,W,H);X.restore()}
-  function drawBall(X,b){const q=prj(b.x,b.z,BR),D=2*BR*q.s,g=prj(b.x,b.z,0);
+    if(p.st&&p.th>=Math.PI/2-.01&&okI(il)&&p.up<.02){const L=H*1.0,h2=L*il.naturalHeight/il.naturalWidth;X.save();X.translate(q.x,q.y-h2*.45);X.scale(p.dir,1);X.drawImage(il,-L/2,-h2/2,L,h2);X.restore();X.restore();return}
+    X.save();X.translate(q.x,q.y);X.rotate(p.th*p.dir);X.drawImage(im,-W/2,-H,W,H);X.restore();X.restore()}
+  function drawBall(X,b){if(b.done)return;const fall=Math.max(0,b.z-19.05)/.3;if(fall>=1)return;const q=prj(b.x,b.z,BR-fall*.3),D=2*BR*q.s,g=prj(b.x,b.z,0);X.globalAlpha=1-fall;
     X.fillStyle='rgba(0,0,0,.35)';X.beginPath();X.ellipse(g.x,g.y,D*.5,D*.14,0,0,7);X.fill();
-    if(okI(BI.ball)){X.save();X.translate(q.x,q.y);X.rotate(b.rot);X.drawImage(BI.ball,-D/2,-D/2,D,D);X.restore()}
+    if(okI(BI.ball)){X.drawImage(BI.ball,q.x-D/2,q.y-D/2,D,D);X.globalAlpha=1}
     else{X.fillStyle='#2b2b7a';X.beginPath();X.arc(q.x,q.y,D/2,0,7);X.fill()}}
   // repères de visée : numéros de la cible le long d'une ligne
   const TOPN=[11,14,9,12,5,20,1,18,4,13,6],TOPX=TOPN.map(n=>n===20?0:Math.sin(ORDER.indexOf(n)*Math.PI/10));
