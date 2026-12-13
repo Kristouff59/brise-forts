@@ -7029,10 +7029,14 @@ const MINIGOLF=(()=>{
     if(!M_.busy&&!p.in&&M_.phase==='play')dial(ctx,p,Math.max(1,.62/s));
     ctx.setTransform(view.s,0,0,view.s,view.ox,view.oy);drawFx()}
   // cadran de visée posé au sol autour de la balle (en perspective)
-  function dial3(X,p,cw,ch){const r=95,pts=ORDER.map((n,i)=>{const a=i*Math.PI/10,q=MG3D.project(p.x+Math.sin(a)*r,p.y-Math.cos(a)*r,0);return {n,x:q.x*cw,y:q.y*ch}}),c=MG3D.project(p.x,p.y,0);
-    let gap=1e9;pts.forEach((q,i)=>{const o=pts[(i+1)%20];gap=Math.min(gap,Math.hypot(o.x-q.x,o.y-q.y))});const k=Math.max(9,Math.min(gap*.48,ch*.03));
-    X.strokeStyle='rgba(255,255,255,.55)';X.lineWidth=Math.max(2,k*.15);X.beginPath();pts.forEach((q,i)=>{const x=c.x*cw+(q.x-c.x*cw)*.78,y=c.y*ch+(q.y-c.y*ch)*.78;i?X.lineTo(x,y):X.moveTo(x,y)});X.closePath();X.stroke();
-    pts.forEach(q=>{X.fillStyle='rgba(0,0,0,.6)';X.beginPath();X.arc(q.x,q.y,k,0,7);X.fill();X.fillStyle='#fff';X.font='800 '+Math.round(k*1.05)+'px Inter,system-ui,sans-serif';X.textAlign='center';X.textBaseline='middle';X.fillText(q.n,q.x,q.y+1)});X.textBaseline='alphabetic'}
+  function dial3(X,p,cw,ch){const r0=22,r1=230,rl=258,P2=(x,y)=>{const q=MG3D.project(x,y,0);return [q.x*cw,q.y*ch]};
+    // 20 lignes de visée posées au sol, chacune terminée par son numéro
+    const pts=ORDER.map((n,i)=>{const a=i*Math.PI/10,sx=Math.sin(a),sy=-Math.cos(a);return {n,a:P2(p.x+sx*r0,p.y+sy*r0),b:P2(p.x+sx*r1,p.y+sy*r1),l:P2(p.x+sx*rl,p.y+sy*rl)}});
+    let gap=1e9;pts.forEach((q,i)=>{const o=pts[(i+1)%20];gap=Math.min(gap,Math.hypot(o.l[0]-q.l[0],o.l[1]-q.l[1]))});const k=Math.max(8,Math.min(gap*.45,ch*.024));
+    X.lineCap='round';pts.forEach(q=>{X.strokeStyle='rgba(0,0,0,.35)';X.lineWidth=Math.max(3,k*.35);X.beginPath();X.moveTo(q.a[0],q.a[1]);X.lineTo(q.b[0],q.b[1]);X.stroke();
+      X.strokeStyle='rgba(255,255,255,.85)';X.lineWidth=Math.max(1.5,k*.16);X.beginPath();X.moveTo(q.a[0],q.a[1]);X.lineTo(q.b[0],q.b[1]);X.stroke()});
+    const inS=(x,y)=>x>k+4&&x<cw-k-4&&y>ch*.16&&y<ch-k-30;pts.forEach(q=>{let t=1;while(t>.15&&!inS(q.a[0]+(q.l[0]-q.a[0])*t,q.a[1]+(q.l[1]-q.a[1])*t))t-=.04;q.l=[q.a[0]+(q.l[0]-q.a[0])*t,q.a[1]+(q.l[1]-q.a[1])*t]});
+    pts.forEach(q=>{X.fillStyle='rgba(0,0,0,.65)';X.beginPath();X.arc(q.l[0],q.l[1],k,0,7);X.fill();X.fillStyle='#fff';X.font='800 '+Math.round(k*1.05)+'px Inter,system-ui,sans-serif';X.textAlign='center';X.textBaseline='middle';X.fillText(q.n,q.l[0],q.l[1]+1)});X.lineCap='butt';X.textBaseline='alphabetic'}
   function gui(){if(!M_)return;const {W,H:HH}=UIK(),X=ctx,h=H(),p=P();
     // carte de score
     const n=M_.len,cw=Math.min(40,(W-330)/(n+2)),x0=W/2-(cw*(n+2)+90)/2,y0=10,rh=22,rows=M_.n+2;
