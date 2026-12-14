@@ -7123,8 +7123,8 @@ const PLATEAU=(()=>{
     const D=M_.die;if(M_.phase==='roll'){D.hide=1;D.rx+=dt*9;D.ry+=dt*7;D.ft=(D.ft||0)+dt;if(D.ft>.09){D.ft=0;D.f=1+Math.floor(Math.random()*6)}}
     else if(D.stop){D.stop.t+=dt;const k=Math.max(0,1-D.stop.t/.6);D.rx+=dt*9*k;D.ry+=dt*7*k;if(k>0&&Math.random()<k*.5)D.f=1+Math.floor(Math.random()*6);if(k===0){if(D.f!==D.stop.v){D.f=D.stop.v;snd('mg_cup',.4,1.6)}D.rx=D.ry=0}}
     // caméra : vue d'ensemble pendant le lancer, zoom qui suit le pion en mouvement
-    {const b=B(),P0=pts(),i=M_.cur,A=M_.anim;const zc=Math.max(1,cv.width/(1600*view.s),cv.height/(900*view.s)),q0=pawnXY(i);let tx=q0[0],ty=q0[1],tz=zc;if(M_.phase!=='roll'&&M_.phase!=='wait'&&!D.stop&&!(M_.phase==='done'&&!M_.wait)){tz=Math.max(zc*1.3,1.75)}
-      const C=M_.cam,k=1-Math.exp(-dt*4);C.z+=(tz-C.z)*k;const hw=cv.width/(2*view.s*C.z),hh=cv.height/(2*view.s*C.z);tx=Math.max(hw,Math.min(1600-hw,tx));ty=Math.max(hh,Math.min(900-hh,ty));C.x+=(tx-C.x)*k;C.y+=(ty-C.y)*k}if(M_.msgT>0&&M_.msgT<90)M_.msgT-=dt;
+    {const b=B(),P0=pts(),i=M_.cur,A=M_.anim;const zc=Math.max(1,cv.width/(1600*view.s),cv.height/(900*view.s)),q0=pawnXY(i);let tx=q0[0],ty=q0[1],tz=zc;if(M_.phase!=='roll'&&M_.phase!=='wait'&&!D.stop&&!(M_.phase==='done'&&!M_.wait)){tz=Math.max(zc*1.8,2.5)}
+      const C=M_.cam,k=1-Math.exp(-dt*9),kz=1-Math.exp(-dt*3);C.z+=(tz-C.z)*kz;const hw=cv.width/(2*view.s*C.z),hh=cv.height/(2*view.s*C.z);tx=Math.max(hw,Math.min(1600-hw,tx));ty=Math.max(hh,Math.min(900-hh,ty));C.x+=(tx-C.x)*k;C.y+=(ty-C.y)*k}if(M_.msgT>0&&M_.msgT<90)M_.msgT-=dt;
     if(M_.wait){M_.wait.t-=dt;if(M_.wait.t<=0){const f=M_.wait.f;M_.wait=null;f()}return}
     const A=M_.anim;if(!A)return;A.t+=dt;const b=B(),i=M_.cur;
     if(A.k==='hop'&&A.t>=.28){A.t=0;b.pos[i]=(b.pos[i]+A.dir+NC)%NC;A.left--;snd('dz_clop',.35,1.3);
