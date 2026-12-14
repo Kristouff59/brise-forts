@@ -7086,8 +7086,8 @@ const PLATEAU=(()=>{
   let M_=null;const B=()=>App.P;
   const snd=(k,v=.7,r)=>{try{play(k,v,r)}catch(e){}};
   function newMatch(players,len){const b=B();if(!b.pos){b.pos=players.map(()=>0);b.stars=players.map(()=>0);b.starAt=14}
-    M_={n:players.length,players,cur:0,t:0,phase:'wait',anim:null,msg:'',sub:'',msgT:0,dice:null,duel:null,done:players.map(()=>false),lastShot:-9}}
-  const dieOf=h=>h.n===0?[1,'Raté']:h.n===25?[6,'Bull']:h.m===3?[5,'Triple']:h.m===2?[4,'Double']:h.ring==='in'?[3,'Simple intérieur']:[2,'Simple extérieur'];
+    M_={cam:{x:CX,y:CY,z:1},die:{f:1,rx:0,ry:0,stop:null},n:players.length,players,cur:0,t:0,phase:'wait',anim:null,msg:'',sub:'',msgT:0,dice:null,duel:null,done:players.map(()=>false),lastShot:-9}}
+  
   function turn(){const b=B();return {p:M_.cur,title:M_.players[M_.cur].name,tag:'Tour '+(b.t+1)+' / '+b.tours,sub:'Lance le dé'}}
   function beginTurn(){M_.phase='roll';M_.dice=null;M_.duel=null;M_.msg='';M_.msgT=0}
   function say(m,s,t=1.6){M_.msg=m;M_.sub=s||'';M_.msgT=t}
@@ -7115,11 +7115,17 @@ const PLATEAU=(()=>{
     else say(M_.players[w].name,'gagne le duel ('+d.sa+' – '+d.sb+')');
     M_.phase='move';M_.wait={t:1.8,f:finish}}
   function dart(h){if(!M_||h.btn)return false;M_.lastShot=M_.t;
-    if(M_.phase==='roll'){const [v,lb]=dieOf(h);M_.dice={v,lb,t:0};M_.phase='move';snd('dz_clop',.5);say(String(v),lb,1.1);M_.wait={t:.9,f:()=>move(v,1,land)};App.hitGood=h.n!==0;return true}
+    if(M_.phase==='roll'){const v=1+Math.floor(Math.random()*6);M_.die.stop={v,t:0};M_.phase='move';snd('dz_clop',.6);M_.wait={t:1.5,f:()=>{M_.die.stop=null;M_.die.hide=0;move(v,1,land)}};return true}
     if(M_.phase==='duelA'){M_.duel.sa=dval(h);M_.phase='duelB';say('DUEL !',M_.players[M_.duel.a].name+' : '+M_.duel.sa+' · à '+M_.players[M_.duel.b].name,99);return true}
     if(M_.phase==='duelB'){M_.duel.sb=dval(h);endDuel();return true}
     return false}
-  function step(){const dt=STEP/1000;if(!M_)return;M_.t+=dt;if(M_.msgT>0&&M_.msgT<90)M_.msgT-=dt;
+  function step(){const dt=STEP/1000;if(!M_)return;M_.t+=dt;
+    // dé : tourne tant qu'on n'a pas lancé, ralentit puis s'arrête sur la valeur
+    const D=M_.die;if(M_.phase==='roll'){D.hide=1;D.rx+=dt*9;D.ry+=dt*7;D.ft=(D.ft||0)+dt;if(D.ft>.09){D.ft=0;D.f=1+Math.floor(Math.random()*6)}}
+    else if(D.stop){D.stop.t+=dt;const k=Math.max(0,1-D.stop.t/.6);D.rx+=dt*9*k;D.ry+=dt*7*k;if(k>0&&Math.random()<k*.5)D.f=1+Math.floor(Math.random()*6);if(k===0){if(D.f!==D.stop.v){D.f=D.stop.v;snd('mg_cup',.4,1.6)}D.rx=D.ry=0}}
+    // caméra : vue d'ensemble pendant le lancer, zoom qui suit le pion en mouvement
+    {const b=B(),P0=pts(),i=M_.cur,A=M_.anim;let tx=CX,ty=CY,tz=1;if(M_.phase!=='roll'&&M_.phase!=='wait'&&!D.stop&&!(M_.phase==='done'&&!M_.wait)){const q=pawnXY(i);tx=q[0];ty=q[1];tz=1.75}
+      const C=M_.cam,k=1-Math.exp(-dt*4);C.x+=(tx-C.x)*k;C.y+=(ty-C.y)*k;C.z+=(tz-C.z)*k}if(M_.msgT>0&&M_.msgT<90)M_.msgT-=dt;
     if(M_.wait){M_.wait.t-=dt;if(M_.wait.t<=0){const f=M_.wait.f;M_.wait=null;f()}return}
     const A=M_.anim;if(!A)return;A.t+=dt;const b=B(),i=M_.cur;
     if(A.k==='hop'&&A.t>=.28){A.t=0;b.pos[i]=(b.pos[i]+A.dir+NC)%NC;A.left--;snd('dz_clop',.35,1.3);
@@ -7149,8 +7155,11 @@ const PLATEAU=(()=>{
     X.fillStyle=col;X.strokeStyle='rgba(0,0,0,.55)';X.lineWidth=2.5;X.beginPath();X.moveTo(x-15*s,y+16*s);X.quadraticCurveTo(x-13*s,y-2*s,x-6*s,y-8*s);X.lineTo(x+6*s,y-8*s);X.quadraticCurveTo(x+13*s,y-2*s,x+15*s,y+16*s);X.closePath();X.fill();X.stroke();
     X.beginPath();X.arc(x,y-17*s,11*s,0,7);X.fill();X.stroke();X.fillStyle='rgba(255,255,255,.35)';X.beginPath();X.arc(x-4*s,y-21*s,4*s,0,7);X.fill();
     X.fillStyle='#fff';X.strokeStyle='rgba(0,0,0,.8)';X.lineWidth=4;X.font=UI_(900,15*s);X.textAlign='center';X.textBaseline='middle';X.strokeText(ch,x,y+5*s);X.fillText(ch,x,y+5*s)}
-  function render(){const X=ctx,P0=pts(),b=B();X.setTransform(view.s,0,0,view.s,view.ox,view.oy);
-    const vx0=-view.ox/view.s,vw=cv.width/view.s,vy0=-view.oy/view.s,vh=cv.height/view.s;
+  function pawnXY(i){const P0=pts(),b=B(),A=M_.anim;let [x,y]=P0[b.pos[i]],lift=0;
+    if(A&&i===M_.cur){if(A.k==='hop'){const t=Math.min(1,A.t/.28),q=P0[(b.pos[i]+A.dir+NC)%NC];x+=(q[0]-x)*t;y+=(q[1]-y)*t;lift=Math.sin(t*Math.PI)*26}
+      else{const t=Math.min(1,A.t/.8),C=curve(P0[b.pos[i]],P0[A.to],150),q=C[Math.round(t*30)];x=q[0];y=q[1];lift=Math.sin(t*Math.PI)*30}}return [x,y,lift]}
+  function render(){const X=ctx,P0=pts(),b=B(),C=M_.cam,sc=view.s*C.z;X.setTransform(sc,0,0,sc,view.ox+view.s*800-C.x*sc,view.oy+view.s*450-C.y*sc);
+    const vx0=(-view.ox-view.s*800)/sc+C.x,vw=cv.width/sc,vy0=(-view.oy-view.s*450)/sc+C.y,vh=cv.height/sc;
     wood(X,vx0,vy0,vw,vh,'#5a3a1e','#3e2713',7);
     // plateau
     X.fillStyle='rgba(0,0,0,.35)';rr(CX-HW-70,CY-HH-66,2*HW+140,2*HH+140,34);X.fill();
@@ -7168,19 +7177,29 @@ const PLATEAU=(()=>{
       else if(ty==='l'){X.font=UI_(900,13);X.fillText('▲',p[0],p[1]-9);X.fillText('ÉCHELLE',p[0],p[1]+9)}else if(ty==='s'){X.font=UI_(900,13);X.fillText('▼',p[0],p[1]-9);X.fillText('GLISSE',p[0],p[1]+9)}});
     // étoile
     const sp=P0[b.starAt];star(X,sp[0],sp[1]-6+Math.sin(clock*3)*4,30,'#ffd23f','#8a5a00');
-    // panneau central : classement
-    const pw=560,ph=Math.min(2*HH-130,70+M_.n*44),px=CX-pw/2,py=CY-ph/2;X.fillStyle='rgba(60,36,16,.88)';rr(px,py,pw,ph,18);X.fill();X.strokeStyle='#e9c98f';X.lineWidth=3;rr(px,py,pw,ph,18);X.stroke();
-    X.fillStyle='#ffe7a8';X.font=UF('DA derby',34);X.textAlign='center';X.fillText('Tour '+Math.min(b.t+1,b.tours)+' / '+b.tours,CX,py+34);
-    const ord=M_.players.map((p,i)=>i).sort((a,c)=>b.stars[c]-b.stars[a]);
-    ord.forEach((i,k)=>{const y=py+82+k*44,p=M_.players[i],cur=i===M_.cur&&M_.phase!=='wait';pawn(X,px+40,y+4,p.color,(p.name[0]||'?').toUpperCase(),.8);
-      X.fillStyle=cur?'#fff':'#f4e4c1';X.font=UI_(cur?900:700,26);X.textAlign='left';X.fillText(uiFit((cur?'▶ ':'')+p.name,300),px+72,y);star(X,px+pw-110,y,15,'#ffd23f','#8a5a00');X.fillStyle='#ffe7a8';X.font=UI_(900,28);X.fillText(String(b.stars[i]),px+pw-84,y)});
     // pions
     const byCase={};M_.players.forEach((p,i)=>{(byCase[b.pos[i]]=byCase[b.pos[i]]||[]).push(i)});
-    const A=M_.anim;M_.players.forEach((p,i)=>{let [x,y]=P0[b.pos[i]],lift=0;const g=byCase[b.pos[i]],k=g.indexOf(i);if(g.length>1){const a=k/g.length*Math.PI*2;x+=Math.cos(a)*18;y+=Math.sin(a)*12}
-      if(A&&i===M_.cur){if(A.k==='hop'){const t=Math.min(1,A.t/.28),q=P0[(b.pos[i]+A.dir+NC)%NC];x+=(q[0]-x)*t;y+=(q[1]-y)*t;lift=Math.sin(t*Math.PI)*26}
-        else{const t=Math.min(1,A.t/.8),C=curve(P0[b.pos[i]],P0[A.to],150),q=C[Math.round(t*30)];x=q[0];y=q[1];lift=Math.sin(t*Math.PI)*30}}
+    const A=M_.anim,ord2=M_.players.map((p,i)=>i).filter(i=>i!==M_.cur).concat([M_.cur]);ord2.forEach(i=>{const p=M_.players[i];let [x,y,lift]=pawnXY(i);const g=byCase[b.pos[i]],k=g.indexOf(i);if(g.length>1&&!(A&&i===M_.cur)){const a=k/g.length*Math.PI*2;x+=Math.cos(a)*18;y+=Math.sin(a)*12}
       pawn(X,x,y-10,p.color,(p.name[0]||'?').toUpperCase(),i===M_.cur?1.15:1,lift)})}
+  function drawDie(X,cx,cy,s,f,rx,ry){const c=Math.cos,sn=Math.sin,V=[];for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1]){let a=[x,y,z];let [X1,Y1,Z1]=a;let y2=Y1*c(rx)-Z1*sn(rx),z2=Y1*sn(rx)+Z1*c(rx);let x3=X1*c(ry)+z2*sn(ry),z3=-X1*sn(ry)+z2*c(ry);V.push([x3,y2,z3])}
+    const F=[[0,1,3,2,[-1,0,0]],[4,5,7,6,[1,0,0]],[0,1,5,4,[0,-1,0]],[2,3,7,6,[0,1,0]],[0,2,6,4,[0,0,-1]],[1,3,7,5,[0,0,1]]];
+    const faces=F.map(q=>{const z=(V[q[0]][2]+V[q[1]][2]+V[q[2]][2]+V[q[3]][2])/4;return {q,z}}).sort((a,b)=>a.z-b.z);
+    // face avant = celle la plus proche : on y dessine la valeur
+    faces.forEach((o,k)=>{const q=o.q,pts2=[q[0],q[1],q[2],q[3]].map(j=>[cx+V[j][0]*s,cy+V[j][1]*s]);const front=k===faces.length-1;
+      X.fillStyle=front?'#fffaf0':'#e8dcc4';X.strokeStyle='#3a2a18';X.lineWidth=3;X.lineJoin='round';X.beginPath();pts2.forEach(p=>X.lineTo(p[0],p[1]));X.closePath();X.fill();X.stroke();
+      if(front){const P=[[0,0],[-.5,-.5],[.5,.5],[-.5,.5],[.5,-.5],[-.5,0],[.5,0]],PIP={1:[0],2:[1,2],3:[0,1,2],4:[1,2,3,4],5:[0,1,2,3,4],6:[1,2,3,4,5,6]};
+        const [a,b,cc,d]=pts2;X.fillStyle='#1a1410';for(const j of PIP[f]){const u=(P[j][0]+1)/2,v=(P[j][1]+1)/2;const x=a[0]+(b[0]-a[0])*u+(d[0]-a[0])*v,y=a[1]+(b[1]-a[1])*u+(d[1]-a[1])*v;X.beginPath();X.arc(x,y,s*.17,0,7);X.fill()}}})}
   function gui(){if(!M_)return;const {W,H}=UIK(),X=ctx;
+    // classement (coin haut gauche)
+    {const pw=300,ph=58+M_.n*40,px=20,py=78;X.fillStyle='rgba(60,36,16,.88)';rr(px,py,pw,ph,14);X.fill();X.strokeStyle='#e9c98f';X.lineWidth=2;rr(px,py,pw,ph,14);X.stroke();const b=B();
+    X.fillStyle='#ffe7a8';X.font=UF('DA derby',26);X.textAlign='left';X.fillText('Tour '+Math.min(b.t+1,b.tours)+' / '+b.tours,px+16,py+28);
+    const ord=M_.players.map((p,i)=>i).sort((a,c)=>b.stars[c]-b.stars[a]);
+    ord.forEach((i,k)=>{const y=py+66+k*40,p=M_.players[i],cur=i===M_.cur&&M_.phase!=='wait';pawn(X,px+28,y+4,p.color,(p.name[0]||'?').toUpperCase(),.7);
+      X.fillStyle=cur?'#fff':'#f4e4c1';X.font=UI_(cur?900:700,21);X.textAlign='left';X.fillText(uiFit((cur?'▶ ':'')+p.name,170),px+52,y);star(X,px+pw-58,y,12,'#ffd23f','#8a5a00');X.fillStyle='#ffe7a8';X.font=UI_(900,22);X.fillText(String(b.stars[i]),px+pw-40,y)})}
+    {const D=M_.die;if(M_.phase==='roll'||D.stop){const bob=D.stop?Math.abs(Math.sin(Math.min(1,D.stop.t/.6)*Math.PI*2))*(1-Math.min(1,D.stop.t/.6))*30:Math.sin(M_.t*6)*6;
+      X.fillStyle='rgba(0,0,0,.3)';X.beginPath();X.ellipse(W/2,H*.5+95,70,16,0,0,7);X.fill();drawDie(X,W/2,H*.5-bob,62,D.f,D.rx+.5,D.ry+.6);
+      if(D.stop&&D.stop.t>.7){X.fillStyle='#ffe7a8';X.strokeStyle='#3a2a18';X.lineWidth=8;X.font=UF('DA derby',72);X.textAlign='center';X.strokeText(String(D.f),W/2,H*.5+150);X.fillText(String(D.f),W/2,H*.5+150)}
+      if(M_.phase==='roll'){X.fillStyle='rgba(30,18,8,.82)';rr(W/2-220,H*.5-170,440,56,14);X.fill();X.fillStyle='#ffe7a8';X.font=UI_(800,24);X.textAlign='center';X.fillText(uiFit(M_.players[M_.cur].name,240)+' : lance pour arrêter le dé',W/2,H*.5-142)}}}
     if(M_.msgT>0&&M_.msg){const a=Math.min(1,M_.msgT*3);X.globalAlpha=a;X.fillStyle='rgba(30,18,8,.82)';rr(W/2-300,H*.235,600,M_.sub?120:84,20);X.fill();X.strokeStyle='#e9c98f';X.lineWidth=3;rr(W/2-300,H*.235,600,M_.sub?120:84,20);X.stroke();
       X.fillStyle='#ffe7a8';X.textAlign='center';X.font=UF('DA derby',/^\d$/.test(M_.msg)?64:46);X.fillText(M_.msg,W/2,H*.235+44);if(M_.sub){X.fillStyle='#f4e4c1';X.font=UI_(700,24);X.fillText(uiFit(M_.sub,560),W/2,H*.235+92)}X.globalAlpha=1}
     X.textBaseline='alphabetic'}
@@ -7607,7 +7626,7 @@ function duelBand(){
 }
 function beginDuelTurn(){hideBand();hideScene('mPause');App.paused=false;App.mod.beginTurn();App.vd=0;App.screen='play';App.shownAt=clock;ledRefresh(250);updHud(true);drawTB()}
 function dchip(i,cls=''){const p=App.S.players[i],v=App.mod.scores()[i];return '<span class="pc '+cls+'" style="--c:'+p.color+'"><i class="dot" style="background:'+p.color+'"></i><span class="nm">'+esc(p.name)+'</span><b>'+v+'</b></span>'}
-function endDuelTurn(){const r=App.mod.endTurn();ST.save();if(r==='over'){App.screen='switchEnd'}else App.screen='switch'}
+function endDuelTurn(){const r=App.mod.endTurn();ST.save();if(r==='over'){App.screen='switchEnd'}else if(App.S.game==='plateau'){App.screen='busy';App.mod.advance();announce(duelBand,beginDuelTurn)}else App.screen='switch'}
 function duelFinal(){
   if(App.P&&App.S&&App.S.game==='plateau')return partyMini();
   const S=App.S,mod=App.mod,multi=S.players.length>1;App.screen='final';App.shownAt=clock;hideBand();
