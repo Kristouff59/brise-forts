@@ -99,7 +99,27 @@ public class MainActivity extends Activity {
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
         web.loadUrl("file:///android_asset/index.html");
-        setContentView(web);
+        // conteneur noir : on décale le jeu hors de l'encoche de l'appareil photo (affichage bord à bord d'Android 15+)
+        final android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(0xFF000000);
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+            root.setOnApplyWindowInsetsListener((v, ins) -> {
+                android.view.DisplayCutout dc = ins.getDisplayCutout();
+                if (dc != null) v.setPadding(dc.getSafeInsetLeft(), dc.getSafeInsetTop(), dc.getSafeInsetRight(), dc.getSafeInsetBottom());
+                else v.setPadding(0, 0, 0, 0);
+                return ins;
+            });
+        }
+        setContentView(root);
+        // bouton retour : Android 13+ (obligatoire en ciblant Android 16, onBackPressed n'y est plus appelé)
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
         web.requestFocus();
         hideSystemBars();
 
@@ -115,6 +135,14 @@ public class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     private void hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(android.view.WindowInsets.Type.systemBars());
+                c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                return;
+            }
+        }
         web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 | View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -162,8 +190,11 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(e);
     }
 
+    @SuppressWarnings("deprecation")
     @Override
-    public void onBackPressed() {
+    public void onBackPressed() { handleBack(); }
+
+    private void handleBack() {
         web.evaluateJavascript("window.__back ? window.__back() : 'exit'", value -> {
             if (value != null && value.contains("exit")) finish();
         });
