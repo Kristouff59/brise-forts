@@ -326,7 +326,7 @@ body.ownhud #nextPrompt{top:auto;bottom:calc(max(10px,env(safe-area-inset-bottom
 .gcard .art{width:100%;height:100%;aspect-ratio:auto;object-fit:cover}
 .gcard .gbody,.gcard .ginfo{display:none}
 .gcard .gtop{background:linear-gradient(180deg,transparent 40%,rgba(8,9,12,.88))}
-.gcard .gtitle{left:12px;bottom:12px;font-size:clamp(13px,1.55vw,26px);padding:5px 12px 6px;white-space:nowrap}
+.gcard .gtitle{left:12px;bottom:12px;font-size:clamp(13px,1.45vw,24px);padding:5px 12px 6px;white-space:normal;max-width:calc(100% - 24px);line-height:1.05}
 .gcard::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);pointer-events:none}
 @media (max-width:760px){
   .hero{flex-wrap:nowrap}.logo{gap:10px;min-width:0}.logo .ttl{font-size:24px}.logo .mark{width:40px;height:40px;border-radius:12px}.logo .mark svg{width:24px;height:24px}.logo .mark{width:46px;height:46px}
@@ -361,7 +361,7 @@ body.tabs #plBack{display:none}
 .gcard .art[data-thumb]{opacity:1}
 .gcard .gart{background:#14161c}
 
-.gcard.party{grid-column:span 2}
+@media (min-width:761px){.gcard.party{grid-column:span 2}}
 .gcard.party .gtitle{font-size:clamp(20px,2.6vw,40px)}
 .rrow .gain{font-weight:800;opacity:.75;font-size:.9em}
 
