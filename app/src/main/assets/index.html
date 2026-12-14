@@ -2468,7 +2468,7 @@ const DERBY=(()=>{
     const hp=horseAt(M_.cur,p.pos);FX.texts.push({x:hp.x-hp.w*.4,y:hp.y-hp.h-14,t:v>0?'+'+v:v<0?String(v).replace('-','−'):'0',life:1.3,big:v>=4});
     if(v>0)snd('dz_bell',.45+.1*Math.min(3,h.m));else snd('dz_bonk',.55);
     App.toast(tag,v>0?'+'+v+' case'+(v>1?'s':''):v<0?(d<0?'Recule de '+(-d):'Déjà au départ'):'Rien');
-    if(p.pos>=M_.len&&!p.done){p.done=p.vols+1;if(M_.win<0){M_.win=M_.cur;setTimeout(()=>snd('dz_win',.7),500)}}
+    if(p.pos>=M_.len&&!p.done){p.done=p.vols+1;if(M_.win<0){M_.win=M_.cur;setTimeout(()=>snd('dz_win',.7),500)}if(App.screen==='play'){App.screen='settle';App.settleAt=clock}}
     return true}
   // gradins mesurés sur le décor (image 1024 px → monde 1600) : bord haut de chaque marche, bords gauche/droit
   const KK=1.5625,T0=225*KK,T1=457*KK,SH=92,SP=(T1-T0-SH)/7,LX=[...Array(8)].map((_,k)=>(140-k*78/7)*KK),RX=[...Array(8)].map((_,k)=>(645+k*27/7)*KK);
@@ -7085,7 +7085,7 @@ const PLATEAU=(()=>{
   let M_=null;const B=()=>App.P;
   const snd=(k,v=.7,r)=>{try{play(k,v,r)}catch(e){}};
   function newMatch(players,len){const b=B();if(!b.pos){b.pos=players.map(()=>0);b.stars=players.map(()=>0);b.starAt=10}
-    M_={cam:{x:CX,y:CY,z:1},die:{f:1,rx:0,ry:0,stop:null},n:players.length,players,cur:0,t:0,phase:'wait',anim:null,msg:'',sub:'',msgT:0,dice:null,duel:null,done:players.map(()=>false),lastShot:-9}}
+    M_={cam:{x:CX,y:CY,z:Math.max(1,cv.width/(1600*view.s),cv.height/(900*view.s))},die:{f:1,rx:0,ry:0,stop:null},n:players.length,players,cur:0,t:0,phase:'wait',anim:null,msg:'',sub:'',msgT:0,dice:null,duel:null,done:players.map(()=>false),lastShot:-9}}
   
   function turn(){const b=B();return {p:M_.cur,title:M_.players[M_.cur].name,tag:'Tour '+(b.t+1)+' / '+b.tours,sub:'Lance le dé'}}
   function beginTurn(){try{window.DIE3D&&DIE3D.roll()}catch(e){}M_.phase='roll';M_.dice=null;M_.duel=null;M_.msg='';M_.msgT=0}
@@ -7123,8 +7123,8 @@ const PLATEAU=(()=>{
     const D=M_.die;if(M_.phase==='roll'){D.hide=1;D.rx+=dt*9;D.ry+=dt*7;D.ft=(D.ft||0)+dt;if(D.ft>.09){D.ft=0;D.f=1+Math.floor(Math.random()*6)}}
     else if(D.stop){D.stop.t+=dt;const k=Math.max(0,1-D.stop.t/.6);D.rx+=dt*9*k;D.ry+=dt*7*k;if(k>0&&Math.random()<k*.5)D.f=1+Math.floor(Math.random()*6);if(k===0){if(D.f!==D.stop.v){D.f=D.stop.v;snd('mg_cup',.4,1.6)}D.rx=D.ry=0}}
     // caméra : vue d'ensemble pendant le lancer, zoom qui suit le pion en mouvement
-    {const b=B(),P0=pts(),i=M_.cur,A=M_.anim;let tx=CX,ty=CY,tz=1;if(M_.phase!=='roll'&&M_.phase!=='wait'&&!D.stop&&!(M_.phase==='done'&&!M_.wait)){const q=pawnXY(i);tx=q[0];ty=q[1];tz=1.75}
-      const C=M_.cam,k=1-Math.exp(-dt*4);C.z+=(tz-C.z)*k;const hw=800/C.z,hh=450/C.z;tx=Math.max(hw,Math.min(1600-hw,tx));ty=Math.max(hh,Math.min(900-hh,ty));C.x+=(tx-C.x)*k;C.y+=(ty-C.y)*k}if(M_.msgT>0&&M_.msgT<90)M_.msgT-=dt;
+    {const b=B(),P0=pts(),i=M_.cur,A=M_.anim;const zc=Math.max(1,cv.width/(1600*view.s),cv.height/(900*view.s)),q0=pawnXY(i);let tx=q0[0],ty=q0[1],tz=zc;if(M_.phase!=='roll'&&M_.phase!=='wait'&&!D.stop&&!(M_.phase==='done'&&!M_.wait)){tz=Math.max(zc*1.3,1.75)}
+      const C=M_.cam,k=1-Math.exp(-dt*4);C.z+=(tz-C.z)*k;const hw=cv.width/(2*view.s*C.z),hh=cv.height/(2*view.s*C.z);tx=Math.max(hw,Math.min(1600-hw,tx));ty=Math.max(hh,Math.min(900-hh,ty));C.x+=(tx-C.x)*k;C.y+=(ty-C.y)*k}if(M_.msgT>0&&M_.msgT<90)M_.msgT-=dt;
     if(M_.wait){M_.wait.t-=dt;if(M_.wait.t<=0){const f=M_.wait.f;M_.wait=null;f()}return}
     const A=M_.anim;if(!A)return;A.t+=dt;const b=B(),i=M_.cur;
     if(A.k==='hop'&&A.t>=.28){A.t=0;b.pos[i]=(b.pos[i]+A.dir+NC)%NC;A.left--;snd('dz_clop',.35,1.3);
