@@ -356,7 +356,7 @@ body.ownhud #nextPrompt{top:auto;bottom:calc(max(10px,env(safe-area-inset-bottom
 .chip:active{transform:scale(.96)}
 .chip:focus-visible,.gcard:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.games{display:grid;grid-template-columns:repeat(var(--cols,6),minmax(0,1fr));grid-auto-rows:var(--rowh,1fr);gap:14px;align-content:start}
+.games{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));grid-auto-rows:var(--rowh,1fr);gap:18px;align-content:start;padding-bottom:90px}
 .gcard{border-radius:20px;border:0;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden}
 .gcard .gart{height:100%}
 .gcard .art{width:100%;height:100%;aspect-ratio:auto;object-fit:cover}
@@ -7883,9 +7883,9 @@ function partyShow(g,gain){const P=App.P,n=P.names.length;App.screen='final';App
 
 /* Grille d'accueil : cartes au format fixe 16:10 (jamais écrasées ni trop rognées), nombre de colonnes choisi pour tout faire tenir */
 function fitGrid(){const g=document.querySelector('.games');if(!g)return;if(innerWidth<=760){g.style.removeProperty('--cols');g.style.removeProperty('--rowh');return}
-  const n=g.querySelectorAll('.gcard').length,gap=14,W=g.clientWidth,tb=(document.getElementById('tabbar')||{offsetHeight:70}).offsetHeight,H=innerHeight-g.getBoundingClientRect().top-tb-14;
-  let best=null;for(let c=2;c<=6;c++){const w=(W-(c-1)*gap)/c,h=w/1.6,r=Math.ceil(n/c),t=r*h+(r-1)*gap;if(t<=H&&(!best||w>best.w))best={c,w,h}}
-  if(!best){const c=6,w=(W-5*gap)/6;best={c,w,h:w/1.6}}
+  const n=g.querySelectorAll('.gcard').length,gap=18,W=g.clientWidth,tb=(document.getElementById('tabbar')||{offsetHeight:70}).offsetHeight,H=innerHeight-g.getBoundingClientRect().top-tb-14;
+  // cartes d'environ 280 px de large : moins de vignettes par ligne, on fait défiler si besoin
+  const c=Math.max(3,Math.min(5,Math.round(W/280))),w=(W-(c-1)*gap)/c,best={c,w,h:w/1.6};
   g.style.setProperty('--cols',best.c);g.style.setProperty('--rowh',Math.floor(best.h)+'px')}
 addEventListener('resize',()=>{fitGrid();setTimeout(fitGrid,250)});addEventListener('orientationchange',()=>setTimeout(fitGrid,300));setTimeout(fitGrid,0);setTimeout(fitGrid,600);
 
