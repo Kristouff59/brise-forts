@@ -7087,7 +7087,7 @@ const PLATEAU=(()=>{
   function newMatch(players,len){const b=B();if(!b.pos){b.pos=players.map(()=>0);b.stars=players.map(()=>0);b.starAt=10}
     M_={cam:{x:CX,y:CY,z:Math.max(1,cv.width/(1600*view.s),cv.height/(900*view.s))},die:{f:1,rx:0,ry:0,stop:null},n:players.length,players,cur:0,t:0,phase:'wait',anim:null,msg:'',sub:'',msgT:0,dice:null,duel:null,done:players.map(()=>false),lastShot:-9}}
   
-  function turn(){const b=B();return {p:M_.cur,title:M_.players[M_.cur].name,tag:'Tour '+(b.t+1)+' / '+b.tours,sub:'Lance le dé'}}
+  function turn(){const b=B();return {p:M_.cur,title:M_.players[M_.cur].name,tag:'Tour '+(b.t+1)+' · objectif ★ '+b.goal,sub:'Lance le dé'}}
   function beginTurn(){try{window.DIE3D&&DIE3D.roll()}catch(e){}M_.phase='roll';M_.dice=null;M_.duel=null;M_.msg='';M_.msgT=0}
   function say(m,s,t=1.6){M_.msg=m;M_.sub=s||'';M_.msgT=t}
   function finish(){M_.phase='done';if(App.screen==='play'){App.screen='settle';App.settleAt=clock}}
@@ -7132,11 +7132,11 @@ const PLATEAU=(()=>{
       if(A.left<=0){M_.anim=null;M_.wait={t:.35,f:A.then}}}
     else if(A.k==='jump'&&A.t>=.8){b.pos[i]=A.to;M_.anim=null;M_.wait={t:.3,f:A.then}}}
   function idle(){return M_&&(M_.phase==='done'||M_.phase==='wait')&&!M_.anim&&!M_.wait}
-  function endTurn(){M_.done[M_.cur]=true;M_.phase='wait';return M_.done.every(x=>x)?'over':'next'}
+  function endTurn(){M_.done[M_.cur]=true;M_.phase='wait';const b=B();if(Math.max(...b.stars)>=b.goal)M_.done.fill(true);return M_.done.every(x=>x)?'over':'next'}
   function advance(){if(M_.done.every(x=>x))return true;M_.cur=(M_.cur+1)%M_.n;return true}
   function scores(){return B().stars.slice()}
   function results(){const b=B();return M_.players.map((p,i)=>({i,v:b.stars[i],score:b.stars[i],main:'★ '+b.stars[i],sub:''})).sort((a,b2)=>b2.score-a.score)}
-  function hud(){const b=B();return {title:'Tour '+(b.t+1)+' / '+b.tours,text:'',prog:b.t/b.tours}}
+  function hud(){const b=B();return {title:'Tour '+(b.t+1),text:'',prog:Math.max(...b.stars)/b.goal}}
   // ---------- dessin ----------
   function wood(X,x,y,w,h,c0,c1,seed){const g=X.createLinearGradient(x,y,x,y+h);g.addColorStop(0,c0);g.addColorStop(1,c1);X.fillStyle=g;X.fillRect(x,y,w,h);
     X.save();X.beginPath();X.rect(x,y,w,h);X.clip();X.strokeStyle='rgba(60,30,10,.10)';X.lineWidth=2;for(let k=0;k<60;k++){const yy=y+((k*73+seed)%h),a=8+((k*31)%14);X.beginPath();for(let xx=x;xx<=x+w;xx+=40)X.lineTo(xx,yy+Math.sin(xx/(90+k%5*20)+k)*a);X.stroke()}X.restore()}
@@ -7189,7 +7189,7 @@ const PLATEAU=(()=>{
   function gui(){if(!M_)return;const {W,H}=UIK(),X=ctx;
     // classement en haut au centre (zone sans case du plateau)
     {const b=B(),cw=Math.min(230,(W-260)/(M_.n+1)),tw=cw*(M_.n+1),x0=W/2-tw/2,y0=12,hh=54;X.fillStyle='rgba(40,26,12,.82)';rr(x0,y0,tw,hh,14);X.fill();X.strokeStyle='#e9c98f';X.lineWidth=2;rr(x0,y0,tw,hh,14);X.stroke();
-    X.fillStyle='#ffe7a8';X.font=UF('DA derby',24);X.textAlign='center';X.fillText('Tour '+Math.min(b.t+1,b.tours)+'/'+b.tours,x0+cw/2,y0+hh/2);
+    X.fillStyle='#ffe7a8';X.font=UF('DA derby',24);X.textAlign='center';X.fillText('Objectif ★ '+b.goal,x0+cw/2,y0+hh/2);
     M_.players.forEach((p,i)=>{const x=x0+cw*(i+1),y=y0+hh/2,cur=i===M_.cur&&M_.phase!=='wait';if(cur){X.fillStyle='rgba(255,231,168,.18)';rr(x+3,y0+4,cw-6,hh-8,10);X.fill()}
       pawn(X,x+22,y+4,p.color,(p.name[0]||'?').toUpperCase(),.65);X.fillStyle=cur?'#fff':'#f4e4c1';X.font=UI_(cur?900:700,19);X.textAlign='left';X.fillText(uiFit(p.name,cw-92),x+40,y);
       star(X,x+cw-40,y,11,'#ffd23f','#8a5a00');X.fillStyle='#ffe7a8';X.font=UI_(900,20);X.fillText(String(b.stars[i]),x+cw-26,y)})}
@@ -7292,7 +7292,7 @@ const ST={all:store.get('stats',{}),
 function renderHome(){try{const n=(App.players||JSON.parse(localStorage.getItem('bf_players')||'[]')).length;const e=document.getElementById('plTxt');if(e)e.textContent=n?n+' joueur'+(n>1?'s':''):'Joueurs'}catch(e){}}
 document.querySelectorAll('[data-play]').forEach(b=>b.onclick=e=>{if(e.target.closest('.ginfo'))return;audio();openSetup(b.dataset.play)});
 const RULES={
-  party:['Un jeu de plateau : à ton tour, un dé tourne, lance 1 fléchette pour l’arrêter.','Passer ou s’arrêter sur l’étoile la gagne, puis elle change de place. Flèche verte : avance de 3. Flèche rouge : recule de 3. Échelle : raccourci. Toboggan : on redescend.','Épées croisées : duel à 1 fléchette contre le meneur, le plus gros score vole une étoile.','À la fin de chaque tour, un mini-jeu tiré au hasard : le gagnant prend une étoile. Après le dernier tour, le plus d’étoiles gagne.'],
+  party:['Un jeu de plateau : à ton tour, un dé tourne, lance 1 fléchette pour l’arrêter.','Passer ou s’arrêter sur l’étoile la gagne, puis elle change de place. Flèche verte : avance de 3. Flèche rouge : recule de 3. Échelle : raccourci. Toboggan : on redescend.','Épées croisées : duel à 1 fléchette contre le meneur, le plus gros score vole une étoile.','Après chaque tour, un mini-jeu tiré au hasard : le gagnant prend une étoile.','Le premier à atteindre le nombre d’étoiles choisi (3, 5 ou 7) gagne.'],
   minigolf:['Un parcours de mini-golf de 9 ou 18 trous, de plus en plus difficiles : bandes, pentes, sable, eau, moulin, barrières, tunnel. Le plus petit total de coups gagne.','Chaque fléchette est un coup. Le numéro donne la direction : la cible sert de boussole autour de la balle (20 vers le haut, 6 à droite, 3 en bas, 11 à gauche). Triple : petit coup. Simple : coup moyen. Double : coup fort. Bull : coup droit vers le trou. Hors cible : coup perdu.','3 coups par volée, puis on passe au joueur suivant. Dans l’eau : +1 et on rejoue de l’endroit précédent. Au bout de 6 coups, la balle est ramassée.'],
   bowling:['Une vraie partie de bowling : 10 frames, strike = 10 + les 2 lancers suivants, spare = 10 + le lancer suivant. Score parfait : 300.','Une frame par volée : la 1re fléchette est le 1er lancer, la 2e le 2e lancer. La 3e ne sert qu’en 10e frame après un strike ou un spare.','Chaque quille porte un numéro de la cible (affiché à droite) : touche ce numéro et la boule part vers cette quille. Les autres numéros visent entre les quilles ou vers les bords.','Simple : boule normale. Double : boule douce. Triple : boule puissante. Bull : la poche idéale. Hors cible : rigole.'],
   derby:['Chaque joueur a son cheval. Le premier à franchir la ligne d’arrivée gagne ; la volée en cours se termine pour que tout le monde ait joué autant de fois.','À chaque volée, la roue change : chaque secteur vaut 1, 2 ou 3 cases. Autour d’un 2, les voisins valent 0. Autour d’un 3, les voisins valent −1 : le cheval recule.','Double ×2, triple ×3 (aussi pour le −1). Bull : 2 cases, double bull : 4. Les secteurs à 3 sont allumés sur la cible.'],
@@ -7395,7 +7395,7 @@ function renderSetup(){const id=suGame,m=GAMES[id]||{},act=activePlayers();
   $('suCount').textContent=act.length>1?act.length+' joueurs · dans l’ordre des numéros':'Solo';
   $('suNew').parentNode.style.display=App.players.length<MAXROSTER?'':'none';
   const O=$('suOpts');let h='';
-  if(id==='party'){const L=store.get('len_party',5);h='<div class="opt"><span class="lbl">Nombre de tours</span><div class="seg" data-k="len">'+[3,5,7].map(n=>'<button data-v="'+n+'" class="'+(n===L?'on':'')+'">'+n+'</button>').join('')+'</div></div>'}
+  if(id==='party'){const L=store.get('len_party',5);h='<div class="opt"><span class="lbl">Étoiles pour gagner</span><div class="seg" data-k="len">'+[3,5,7].map(n=>'<button data-v="'+n+'" class="'+(n===L?'on':'')+'">'+n+'</button>').join('')+'</div></div>'}
   else if(m.duel){const L=duelPick(id);h='<div class="opt"><span class="lbl">'+(LENT[id]||'Durée')+'</span><div class="seg" data-k="len">'+m.lengths.map(l=>'<button data-v="'+l[1]+'" class="'+(l[1]===L?'on':'')+'">'+esc(l[0])+'</button>').join('')+'</div></div>';
     if(id==='slalom')h+='<div class="hint">Nouveau parcours tiré au hasard à chaque partie.</div>';
     if(id==='doigts')h+='<div class="hint">La main se pose au hasard à chaque volée.</div>';
@@ -7796,12 +7796,12 @@ const PARTY_POOL=['siege','breche','pirates','baseball','slalom','doigts','derby
 const PARTY_LEN={pirates:6,baseball:3,slalom:1,doigts:5,derby:20,bowling:3,minigolf:3};
 function shuf(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function partyStart(){const pl=activePlayers(),n=store.get('len_party',5);
-  App.P={tours:n,t:0,games:shuf(PARTY_POOL.slice()),gi:0,names:pl.map(p=>({...p}))};newDuel('plateau',1)}
-function partyMini(){const P=App.P;App.screen='final';hideBand();const g=P.games[P.gi%P.games.length];P.gi++;if(P.gi%P.games.length===0)shuf(P.games);P.cur=g;
+  App.P={goal:n,t:0,games:shuf(PARTY_POOL.slice()),gi:0,names:pl.map(p=>({...p}))};newDuel('plateau',1)}
+function partyMini(){const P=App.P;if(P.stars&&Math.max(...P.stars)>=P.goal)return partyShow(null,[]);App.screen='final';hideBand();const g=P.games[P.gi%P.games.length];P.gi++;if(P.gi%P.games.length===0)shuf(P.games);P.cur=g;
   App.P.mini=true;App.shownAt=clock;
   // annonce du mini-jeu : le temps de retirer la fléchette du dé
   $('rBand').style.setProperty('--c',(document.querySelector('[data-play="'+g+'"]')||{style:{}}).style.getPropertyValue('--c')||'#f72585');
-  $('rFor').textContent='Party · tour '+(P.t+1)+' / '+P.tours;$('rLine').textContent='Retire ta fléchette';
+  $('rFor').textContent='Party · tour '+(P.t+1)+' · objectif ★ '+P.goal;$('rLine').textContent='Retire ta fléchette';
   $('rTitle').textContent=GNAME[g];$('rSub').innerHTML='<b>prochain mini-jeu</b><span></span>';
   let art='';try{const c=document.querySelector('[data-play="'+g+'"] canvas.art');if(c&&c.dataset.thumb)art='<img class="pthumb" src="'+c.toDataURL('image/jpeg',.8)+'">'}catch(e){}
   $('rRank').innerHTML=art;
@@ -7811,16 +7811,18 @@ function partyMini(){const P=App.P;App.screen='final';hideBand();const g=P.games
 function partyPlay(g){
   if(GAMES[g].duel)return newDuel(g,PARTY_LEN[g]);
   const a=App.forts,b=App.mode;App.forts=1;App.mode='gen';try{newSession(g)}finally{App.forts=a;App.mode=b}}
-function partyEnd(ranks){const P=App.P,n=P.names.length,g=P.cur;App.screen='final';App.shownAt=clock;hideScene('mFort');hideBand();
-  const win=ranks.filter(r=>r.rk===1).map(r=>r.i);if(n>1&&win.length<n)win.forEach(i=>P.stars[i]++);else if(n===1)P.stars[0]++;
-  P.t++;const last=P.t>=P.tours,T=P.names.map((p,i)=>({p,i,t:P.stars[i]})).sort((a,b)=>b.t-a.t);
-  const tie=n>1&&(last?T[1].t===T[0].t:win.length!==1),top=last?T[0].p:P.names[win[0]];
+function partyEnd(ranks){const P=App.P,n=P.names.length;
+  const win=ranks.filter(r=>r.rk===1).map(r=>r.i),gain=n>1&&win.length<n?win:n===1?[0]:[];gain.forEach(i=>P.stars[i]++);partyShow(P.cur,gain)}
+// écran entre deux tours, ou fin de partie dès qu'un joueur atteint l'objectif d'étoiles
+function partyShow(g,gain){const P=App.P,n=P.names.length;App.screen='final';App.shownAt=clock;hideScene('mFort');hideBand();
+  P.t++;const T=P.names.map((p,i)=>({p,i,t:P.stars[i]})).sort((a,b)=>b.t-a.t),last=T[0].t>=P.goal;
+  const tie=last?n>1&&T[1].t===T[0].t:gain.length!==1,top=last?T[0].p:P.names[gain[0]]||T[0].p;
   $('rBand').style.setProperty('--c',top.color);
-  $('rFor').textContent='Party · tour '+P.t+' / '+P.tours;
+  $('rFor').textContent='Party · objectif ★ '+P.goal;
   $('rLine').textContent=last?'':'Retour au plateau';
   $('rTitle').textContent=tie?'Égalité':top.name;
-  $('rSub').innerHTML=last?(tie?'<b>party partagée</b>':'<b>remporte la party</b>')+'<span>★ '+T[0].t+'</span>':(tie?'<b>pas d’étoile</b>':'<b>gagne une étoile</b>')+'<span>'+esc(GNAME[g])+'</span>';
-  $('rRank').innerHTML=n>1?T.map((x,k)=>'<div class="rrow'+(k===0?' top':'')+'" style="--c:'+x.p.color+';animation-delay:'+(k*80+60)+'ms"><span class="pos">'+(T.findIndex(y=>y.t===x.t)+1)+'</span><span class="nm">'+esc(x.p.name)+'</span><span class="t gain">'+(!tie&&win.includes(x.i)&&!last?'+1':'')+'</span><span class="p">★ '+x.t+'</span></div>').join(''):'';
+  $('rSub').innerHTML=last?(tie?'<b>party partagée</b>':'<b>remporte la party</b>')+'<span>★ '+T[0].t+'</span>':(tie?'<b>pas d’étoile</b>':'<b>gagne une étoile</b>')+'<span>'+esc(GNAME[g]||'')+'</span>';
+  $('rRank').innerHTML=n>1?T.map((x,k)=>'<div class="rrow'+(k===0?' top':'')+'" style="--c:'+x.p.color+';animation-delay:'+(k*80+60)+'ms"><span class="pos">'+(T.findIndex(y=>y.t===x.t)+1)+'</span><span class="nm">'+esc(x.p.name)+'</span><span class="t gain">'+(gain.includes(x.i)?'+1':'')+'</span><span class="p">★ '+x.t+' / '+P.goal+'</span></div>').join(''):'';
   const acts=$('rActs');acts.innerHTML='';addBtn(acts,'Accueil',goHome,'ghost');
   const nxt=last?()=>{hideScene('mFinal');partyStart()}:()=>{hideScene('mFinal');newDuel('plateau',1)};
   addBtn(acts,last?'Rejouer':'Plateau',nxt,'pri');App.resultDefault=nxt;
