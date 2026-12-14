@@ -80,6 +80,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // garde la trace du dernier plantage pour l'afficher au prochain lancement
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, ex) -> {
+            try {
+                java.io.StringWriter sw = new java.io.StringWriter(); ex.printStackTrace(new java.io.PrintWriter(sw));
+                String tr = sw.toString(); if (tr.length() > 1500) tr = tr.substring(0, 1500);
+                getSharedPreferences("diag", MODE_PRIVATE).edit().putString("crash", "Android " + Build.VERSION.SDK_INT + " · " + Build.MODEL + "\n" + tr).commit();
+            } catch (Throwable ignored) { }
+            if (prev != null) prev.uncaughtException(t, ex);
+        });
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
         web = new WebView(this);
@@ -94,7 +104,23 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setTextZoom(100); // ignore la taille de police du système : sinon l'interface déborde
         web.setWebChromeClient(new WebChromeClient());
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
+                try { getSharedPreferences("diag", MODE_PRIVATE).edit().putString("crash", "Moteur de la page arrêté (" + (Build.VERSION.SDK_INT >= 26 && d.didCrash() ? "plantage" : "mémoire") + ") · Android " + Build.VERSION.SDK_INT + " · " + Build.MODEL).commit(); } catch (Throwable ignored) { }
+                recreate();
+                return true;
+            }
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                String c = getSharedPreferences("diag", MODE_PRIVATE).getString("crash", null);
+                if (c != null) {
+                    getSharedPreferences("diag", MODE_PRIVATE).edit().remove("crash").apply();
+                    String safe = c.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n");
+                    view.evaluateJavascript("window.__lastCrash&&window.__lastCrash('" + safe + "')", null);
+                }
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "AndroidBLE");
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
@@ -246,14 +272,14 @@ public class MainActivity extends Activity {
         public void setLandscape(boolean on) { ui.post(() -> setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_USER)); }
 
         @JavascriptInterface
-        public void connect() { ui.post(() -> {
+        public void connect() { ui.post(() -> { try {
             if (connected) return;
             // relance manuelle : on repart de zéro, en visant directement la dernière cible connue (évite les recherches répétées que Android bride)
             stopScan(); failCount = 0; attempt = 0; lastCode = 0; closeGatt(); device = null;
             String addr = getSharedPreferences("ble", MODE_PRIVATE).getString("addr", null);
             if (addr != null && adapter != null) { try { device = adapter.getRemoteDevice(addr); } catch (Exception ignored) { device = null; } }
             startConnect();
-        }); }
+        } catch (Throwable ex) { scanning = false; status("error", "Erreur Bluetooth : " + ex.getClass().getSimpleName() + (ex.getMessage() != null ? " · " + ex.getMessage() : "")); } }); }
 
         @JavascriptInterface
         public void disconnect() { ui.post(() -> { wantConnection = false; stopScan(); closeGatt(); status("disconnected", ""); }); }
@@ -339,7 +365,8 @@ public class MainActivity extends Activity {
         ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
         scanning = true;
         status("scanning", "");
-        scanner.startScan(null, settings, scanCallback);
+        try { scanner.startScan(null, settings, scanCallback); }
+        catch (Throwable ex) { scanning = false; status("error", "Recherche Bluetooth impossible : " + ex.getClass().getSimpleName()); return; }
         ui.postDelayed(() -> {
             if (scanning) {
                 stopScan();
@@ -397,9 +424,15 @@ public class MainActivity extends Activity {
         attempt++; discoverRetried = false;
         status("connecting", attempt > 1 ? "essai " + attempt + (lastCode != 0 ? " · code " + lastCode : "") : "");
         boolean auto = attempt % 2 == 0;   // un essai sur deux en mode « auto » : il attend que la cible accepte, sans délai d'expiration court
-        if (Build.VERSION.SDK_INT >= 26) gatt = d.connectGatt(this, auto, gattCallback, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, ui);
-        else if (Build.VERSION.SDK_INT >= 23) gatt = d.connectGatt(this, auto, gattCallback, BluetoothDevice.TRANSPORT_LE);
-        else gatt = d.connectGatt(this, auto, gattCallback);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) gatt = d.connectGatt(this, auto, gattCallback, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, ui);
+            else if (Build.VERSION.SDK_INT >= 23) gatt = d.connectGatt(this, auto, gattCallback, BluetoothDevice.TRANSPORT_LE);
+            else gatt = d.connectGatt(this, auto, gattCallback);
+        } catch (Throwable ex) {
+            gatt = null;
+            status("error", "Connexion impossible : " + ex.getClass().getSimpleName());
+            return;
+        }
         final int tok = ++connectToken;
         ui.postDelayed(() -> { if (tok == connectToken && !connected && gatt != null) { lastCode = -1; refreshCache(gatt); closeGatt(); onLinkFailed(false); } }, 25000);
     }
