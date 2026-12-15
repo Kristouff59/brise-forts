@@ -7479,7 +7479,7 @@ $('suGo').onclick=()=>{audio();newSession(suGame)};
 $('suBack').onclick=goHome;$('suRules').onclick=()=>{audio();openRules(suGame)};
 
 /* --- session, forts et volées --- */
-function newSession(id){if(id==='party')return partyStart();setTheme(id);document.body.classList.toggle('ownhud',!!GAMES[id].ownHud);
+function newSession(id){if(id==='party')return partyStart();try{window.__resetRS&&__resetRS()}catch(e){}setTheme(id);document.body.classList.toggle('ownhud',!!GAMES[id].ownHud);
   if(GAMES[id].duel)return newDuel(id);
   App.mod=GAMES[id];const sd=(Math.random()*1e9)|0,nF=App.forts,pl=activePlayers();
   let levels;if(App.mode==='gen'){seed(sd);levels=Array.from({length:nF},(_,f)=>App.mod.gen(nF===1?.3:f/(nF-1),rnd))}else levels=pickForts(nF).map(i=>App.mod.LEVELS[i]);
@@ -7647,7 +7647,7 @@ function updHud(force){
 
 /* --- jeux en mode « duel » (Pirates, Baseball) : déroulement propre --- */
 let duelLen=null;
-function newDuel(id,len){setTheme(id);document.body.classList.toggle('ownhud',!!GAMES[id].ownHud);
+function newDuel(id,len){try{window.__resetRS&&__resetRS()}catch(e){}setTheme(id);document.body.classList.toggle('ownhud',!!GAMES[id].ownHud);
   App.mod=GAMES[id];const pl=activePlayers();
   App.S={game:id,duel:true,players:pl.map(p=>({...p})),cur:0,done:[],res:[],len:0};
   ['home','players','player','setup'].forEach(hide);['mFinal','mFort','mPause','band'].forEach(x=>$(x).classList.remove('on','out'));
@@ -7921,7 +7921,7 @@ window.__lastCrash=function(msg){try{const r=$('rules');r.style.setProperty('--c
 
 /* Journal des événements Bluetooth (pour diagnostiquer une connexion qui échoue) */
 (()=>{const b=document.getElementById('setBtLog');if(!b)return;b.addEventListener('click',()=>{const r=$('rules'),L=(window.__bleLog||[]).slice().reverse();r.style.setProperty('--c','#4da3ff');$('ruTitle').textContent='Journal Bluetooth';
-  const info=(navigator.userAgent.match(/Android [\d.]+;[^)]*/)||[''])[0];
+  const info=(navigator.userAgent.match(/Android [\d.]+;[^)]*/)||[''])[0]+' · langue '+(window.I18N?I18N.lang:'?')+' · '+(window.__fps?Math.round(__fps)+' img/s':'')+' · rés. '+(window.__perf?Math.round(__perf().rs*100):'?')+' %';
   $('ruList').innerHTML=[info||'—'].concat(L.length?L:['Aucun événement : appuie sur Connecter puis reviens ici.']).map((t,i)=>'<li style="animation-delay:'+(i*30)+'ms;font:12px/1.4 monospace;white-space:pre-wrap;word-break:break-word">'+esc(t)+'</li>').join('');r.classList.remove('on');void r.offsetWidth;r.classList.add('on')})})();
 /* --- cible tactile --- */
 const tb=$('tb'),tbx=tb.getContext('2d'),TR={db:.07,sb:.15,ti:.5,to:.62,di:.86};
@@ -7976,14 +7976,16 @@ function drawArt(){
 
 /* --- boucle --- */
 const IS_TV=/\bAFT|Android TV|AndroidTV|BRAVIA|GoogleTV/i.test(navigator.userAgent);
-let RS=1,fpsT=0,fpsN=0,rsLow=0;
+let RS=1,fpsT=0,fpsN=0,rsLow=0,rsBad=0;
+// chaque nouvelle partie repart en pleine résolution (un jeu 3D lent ne doit pas rendre flous les jeux suivants)
+window.__resetRS=()=>{RS=1;rsLow=0;rsBad=0;fpsT=0;fpsN=0;resize()};window.__perf=()=>({rs:RS,dpr});
 function resize(){dpr=Math.min(2,window.devicePixelRatio||1,(IS_TV?1280:2400)/Math.max(1,innerWidth))*RS;cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;const hud=$('hud'),T=hud.classList.contains('on')&&!document.body.classList.contains('ownhud')?hud.offsetHeight*dpr:0,AH=cv.height-T,s=Math.min(cv.width/W,AH/H);view={s,ox:(cv.width-W*s)/2,oy:T+(AH-H*s)/2}}
 addEventListener('resize',resize);
 let last=performance.now(),acc=0,hudT=0;
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(50,now-last);last=now;clock+=dt/1000;
   try{if(App.mod&&App.screen!=='home'){
     if(!App.paused&&!document.hidden){if(!fpsT)fpsT=now;fpsN++;if(now-fpsT>2000){const f=fpsN*1000/(now-fpsT);fpsT=now;fpsN=0;
-      if(f<42&&RS>.5){RS=Math.max(.5,RS*.85);rsLow=now;resize()}else if(f>57&&RS<1&&now-rsLow>15000){RS=Math.min(1,RS/.92);resize()}}}else fpsT=0;
+      window.__fps=f;if(f<40){rsBad++;if(rsBad>=2&&RS>.75){RS=Math.max(.75,RS*.9);rsLow=now;rsBad=0;resize()}}else{rsBad=0;if(f>55&&RS<1&&now-rsLow>6000){RS=Math.min(1,RS/.9);resize()}}}}else fpsT=0;
     if(!App.paused){acc+=dt;let n=0;while(acc>=STEP&&n<4){App.mod.step();acc-=STEP;n++}if(n===4)acc=0;updFx(dt/1000)}
     ctx.setTransform(1,0,0,1,0,0);App.mod.render();if(App.mod.gui&&App.S&&App.screen!=='home'){ctx.save();try{App.mod.gui()}catch(e){console.error(e)}ctx.restore()}
     if(FX.flash>.02){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='rgba(255,240,200,'+FX.flash*.35+')';ctx.fillRect(0,0,cv.width,cv.height)}
