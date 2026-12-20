@@ -10,8 +10,8 @@ android {
         applicationId 'com.briseforts.app'
         minSdk 24
         targetSdk 36
-        versionCode 157
-        versionName "2.57"
+        versionCode 158
+        versionName "2.58"
     }
 
     signingConfigs {
