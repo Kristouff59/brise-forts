@@ -842,14 +842,14 @@ const NB=window.AndroidBLE||null;
 function b64(bytes){let s='';for(const x of bytes)s+=String.fromCharCode(x);return btoa(s)}
 function bleSend(bytes){if(NB){if(!ble.ok)return;ble.q=ble.q.then(async()=>{try{NB.write(b64(bytes))}catch(e){}await new Promise(r=>setTimeout(r,40))});return}
   if(!ble.ok||!ble.wr)return;ble.q=ble.q.then(async()=>{try{if(ble.wr.properties.writeWithoutResponse)await ble.wr.writeValueWithoutResponse(bytes);else await ble.wr.writeValue(bytes)}catch(e){}await new Promise(r=>setTimeout(r,40))})}
-const LED={numbers(l){const c=new Uint8Array(20);l.forEach(n=>{if(n>=1&&n<=20)c[n-1]=5});bleSend(c)},clear(){ledKey='';bleSend(new Uint8Array(20))},
+const LED={numbers(l){const c=new Uint8Array(20);l.forEach(x=>{const n=typeof x==='object'?x.n:x;if(n>=1&&n<=20)c[n-1]=typeof x==='object'?x.c:5});bleSend(c)},clear(){ledKey='';bleSend(new Uint8Array(20))},
   blink(r,g,b,d=25){const c=new Uint8Array(16);c[0]=23;c[1]=r;c[2]=g;c[3]=b;c[12]=d;c[15]=1;bleSend(c)},
   hit(h){if(h.n===25)return LED.blink(255,80,0,25);if(!(h.n>=1&&h.n<=20))return;const col=h.m===3?[255,200,0]:h.m===2?[0,255,0]:[255,0,0];const c=new Uint8Array(16);c[0]=Math.max(1,Math.min(3,h.m));c[1]=col[0];c[2]=col[1];c[3]=col[2];c[10]=LEDPOS[h.n];c[12]=20;bleSend(c)},
   wave(){const c=new Uint8Array(16);c[0]=17;c[1]=255;c[2]=176;c[3]=32;c[4]=255;c[5]=40;c[6]=0;c[10]=16;c[12]=5;bleSend(c)}};
 let ledTimer=0,ledKey='',ledPend=false;
-function ledRefresh(delay=0){clearTimeout(ledTimer);ledPend=true;ledTimer=setTimeout(()=>{ledPend=false;if(App.mod&&App.screen==='play'){const l=App.mod.leds();ledKey=l.join(',');LED.numbers(l)}else{ledKey='';LED.clear()}},delay)}
+function ledRefresh(delay=0){clearTimeout(ledTimer);ledPend=true;ledTimer=setTimeout(()=>{ledPend=false;if(App.mod&&App.screen==='play'){const l=App.mod.leds();ledKey=JSON.stringify(l);LED.numbers(l)}else{ledKey='';LED.clear()}},delay)}
 // si les cibles changent en cours de volée (nouveau bateau, nouveau bloc…), on met à jour les LED
-window.__led=()=>ledKey;setInterval(()=>{try{if(ledPend||!App.mod||App.screen!=='play')return;const l=App.mod.leds()||[],k=l.join(',');if(k!==ledKey){ledKey=k;LED.numbers(l)}}catch(e){}},400);
+window.__led=()=>ledKey;setInterval(()=>{try{if(ledPend||!App.mod||App.screen!=='play')return;const l=App.mod.leds()||[],k=JSON.stringify(l);if(k!==ledKey){ledKey=k;LED.numbers(l)}}catch(e){}},400);
 async function bleConnect(){
   audio();$('err').textContent='';
   if(NB){if(ble.ok)return;$('btTxt').textContent='Recherche de la Granboard…';NB.connect();return}
@@ -7656,15 +7656,17 @@ const CLASSIC=(()=>{
       if(k===8){X.fillStyle='#2b2118';X.beginPath();X.arc(0,-hr*.25,hr*1.02,Math.PI*1.08,-.08);X.fill();X.beginPath();X.ellipse(-hr*.2,-hr*.85,hr*.75,hr*.28,-.2,0,7);X.fill();if(!sad&&pose!=='joy'){X.strokeStyle='#1b1b1f';X.lineWidth=s*.012;X.beginPath();X.moveTo(-hr*.55,-hr*.32);X.lineTo(-hr*.2,-hr*.26);X.stroke()}}}
     X.restore();X.restore()}
   /* ---------- sons des Classiques (synthétisés) ---------- */
+  const LEDC=3;
   const CS={
     whistle(n,long){if(typeof ac==='undefined'||!ac)return;for(let i=0;i<n;i++){const t0=ac.currentTime+i*.2,dur=long&&i===n-1?.55:.13,o=ac.createOscillator(),l=ac.createOscillator(),lg=ac.createGain(),g=ac.createGain();
-      o.type='sine';o.frequency.value=2850;l.frequency.value=34;lg.gain.value=180;l.connect(lg);lg.connect(o.frequency);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.16,t0+.015);g.gain.setValueAtTime(.16,t0+dur-.03);g.gain.linearRampToValueAtTime(0,t0+dur);
-      o.connect(g);g.connect(master);o.start(t0);l.start(t0);o.stop(t0+dur+.02);l.stop(t0+dur+.02)}},
+      const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;o.type='sine';o.frequency.value=2150;l.frequency.value=26;lg.gain.value=70;l.connect(lg);lg.connect(o.frequency);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.05,t0+.03);g.gain.setValueAtTime(.05,t0+dur-.04);g.gain.linearRampToValueAtTime(0,t0+dur);
+      o.connect(lp);lp.connect(g);g.connect(master);o.start(t0);l.start(t0);o.stop(t0+dur+.02);l.stop(t0+dur+.02)}},
     crowd(v,dur){if(typeof ac==='undefined'||!ac)return;dur=dur||2;const n=ac.sampleRate*dur|0,buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
       for(let i=0;i<n;i++){const u=i/n,env=Math.min(1,u*4)*Math.pow(1-u,1.3);d[i]=(Math.random()*2-1)*env*(.7+.3*Math.sin(i/ac.sampleRate*9))}
       const s=ac.createBufferSource();s.buffer=buf;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=900;f.Q.value=.6;const g=ac.createGain();g.gain.value=v;s.connect(f);f.connect(g);g.connect(master);s.start()},
     boing(){if(typeof ac==='undefined'||!ac)return;const o=ac.createOscillator(),l=ac.createOscillator(),lg=ac.createGain(),g=ac.createGain(),t0=ac.currentTime;o.type='triangle';o.frequency.setValueAtTime(420,t0);o.frequency.exponentialRampToValueAtTime(110,t0+.6);
       l.frequency.value=18;lg.gain.value=40;l.connect(lg);lg.connect(o.frequency);g.gain.setValueAtTime(.35,t0);g.gain.exponentialRampToValueAtTime(.001,t0+.7);o.connect(g);g.connect(master);o.start(t0);l.start(t0);o.stop(t0+.72);l.stop(t0+.72)},
+    pfft(){noise(.14,2800,.05,'highpass')},
     slam(k){noise(.7,260+k*40,1);tone(95,38,.55,.85)}};
   /* ---------- fabrique ---------- */
   function make(kind){
@@ -7718,7 +7720,7 @@ const CLASSIC=(()=>{
       b.t-=dt;if(b.t>0)return;
       if(b.st==='wait'){b.st='aim';b.pose='aim';b.pt=0;b.t=.55+Math.random()*.25;return}
       if(b.st==='aim'){const B=BOTS[bot-1],h=throwAt(botTarget(),B.sig),L=LAY();b.pose='throw';b.pt=0;b.st='fly';
-        const hx=L?L.bx+h.bx*L.br:0,hy=L?L.by+h.by*L.br:0,hand=L?botHand(L):{x:0,y:0};b.proj={h,t:0,d:.22,x0:hand.x,y0:hand.y,x1:h.n===0&&Math.hypot(h.bx,h.by)>1.15?L.bx+h.bx/Math.hypot(h.bx,h.by)*L.br*1.15:hx,y1:h.n===0&&Math.hypot(h.bx,h.by)>1.15?L.by+h.by/Math.hypot(h.bx,h.by)*L.br*1.15:hy};SFX.whoosh&&SFX.whoosh()}}
+        const hx=L?L.bx+h.bx*L.br:0,hy=L?L.by+h.by*L.br:0,hand=L?botHand(L):{x:0,y:0};b.proj={h,t:0,d:.22,x0:hand.x,y0:hand.y,x1:h.n===0&&Math.hypot(h.bx,h.by)>1.15?L.bx+h.bx/Math.hypot(h.bx,h.by)*L.br*1.15:hx,y1:h.n===0&&Math.hypot(h.bx,h.by)>1.15?L.by+h.by/Math.hypot(h.bx,h.by)*L.br*1.15:hy};CS.pfft()}}
     const rsv=L=>M_.players.some(q=>q.bot)?Math.min(L.H*.74,560)*.62:0;
     function botGeo(L){const s=Math.min(L.H*.74,560);return {x:L.bx-L.br*1.3-s*.3,y:L.H-34,s}}
     function botHand(L){const B=BOTS[M_.players[M_.cur].bot-1];if(B&&B._hand)return B._hand;const g=botGeo(L);return {x:g.x+g.s*.3,y:g.y-g.s*.62}}
@@ -7806,7 +7808,7 @@ const CLASSIC=(()=>{
       const cl=CN.filter(n=>p.mk[n]>=3).length;return {i,v:p.pts,score:sc,main:M_.o.mode===2?p.marks+' marks':p.pts+' pts',sub:cl+' / 7 fermés · '+f1(avg(p))+' marks par volée'}}).sort((a,b)=>b.score-a.score)}
     function hud(){const p=P();return {title:'Volée '+Math.min(p.vols+1,MAXR)+'/'+MAXR,text:is01?String(p.rem):p.pts+' pts',prog:p.vols/MAXR}}
     function leds(){if(!M_)return [];const p=P();if(is01){const co=checkout(p.rem,3-(App.vd||0),M_.o.out);return co?[co[0].n===25?null:co[0].n].filter(Boolean):[]}
-      return CN.filter(n=>n!==25&&p.mk[n]<3)}
+      return CN.filter(n=>n!==25&&!M_.ps.every(q=>q.mk[n]>=3)).map(n=>p.mk[n]<3?n:{n,c:LEDC})}
     /* ---------- dessin ---------- */
     let L_=null;
     function LAY(){return L_}
@@ -7912,7 +7914,8 @@ const CLASSIC=(()=>{
       if(is01){X.font=NF(300);X.shadowColor=col;X.shadowBlur=50;X.fillStyle='#fff';X.fillText('501',w*.38,h*.44);X.shadowBlur=0;X.font=NF(60);X.fillStyle=col;X.fillText('T20 · T19 · D12',w*.38,h*.8)}
       else{const nn=[20,19,18,17,16,15,'B'],ms=[3,3,2,1,3,0,2];nn.forEach((v,r)=>{const y=60+r*64;X.font=NF(56);X.fillStyle=ms[r]>=3?'#ffd166':'#fff';X.fillText(v,w*.24,y+2);if(ms[r])drawMark(X,w*.35,y,54,ms[r],1,ms[r]>=3?'#ffd166':col);const m2=[1,3,3,0,2,1,0][r];if(m2)drawMark(X,w*.45,y,54,m2,1,m2>=3?'#ffd166':'#ff4d6d')})}
       X.textBaseline='alphabetic';return true}
-    const mod={id:kind,bots:true,defLen:is01?501:0,ownHud:true,gui,name:is01?'01':'Cricket',duel:true,hasGuide:false,
+    function ledHit(h){if(!M_)return true;const d=M_.vol[M_.vol.length-1];if(!d||d.h!==h&&d.h.n!==h.n)return true;return !!d.ok&&!d.bust}
+    const mod={id:kind,ledHit,bots:true,defLen:is01?501:0,ownHud:true,gui,name:is01?'01':'Cricket',duel:true,hasGuide:false,
       lengths:is01?[['301',301],['501',501],['701',701],['901',901]]:[['Classique',0],['Cut-throat',1],['Sans points',2]],
       lenLabel:v=>is01?String(v):['Classique','Cut-throat','Sans points'][v]||'',
       newMatch,turn,beginTurn,dart,step,render,idle,endTurn,advance,scores,results,hud,card,leds,unit:v=>String(v),settle(){if(M_.phase==='play'){M_.phase='settle';volEnd()}},__dbg:{M:()=>M_,checkout}};
@@ -8237,7 +8240,7 @@ App.dart=h=>{
   if(App.screen!=='play'||App.paused)return;
   if(h.n===25&&BULL[App.S.game]){const o=store.get('bull_'+App.S.game,'all');if(o==='off'||(o==='db'&&h.m!==2))h={n:0,m:0,bullOff:1}}
   App.hitGood=true;
-  if(App.mod.dart(h)){ST.dart(App.S.players[App.S.cur].id,h);LED.hit(App.hitGood===false?{n:h.n,m:1}:h);try{HUE.hit(h,App.hitGood!==false)}catch(e){}ledRefresh(1500);App.vd++;updHud(true);drawTB();
+  if(App.mod.dart(h)){ST.dart(App.S.players[App.S.cur].id,h);if(!App.mod.ledHit||App.mod.ledHit(h))LED.hit(App.hitGood===false?{n:h.n,m:1}:h);try{HUE.hit(h,App.hitGood!==false)}catch(e){}ledRefresh(1500);App.vd++;updHud(true);drawTB();
     if(App.vd>=3&&App.screen==='play'){App.screen='settle';App.settleAt=clock;if(App.S.duel&&App.mod.settle)App.mod.settle()}}
 };
 $('hMenu').onclick=()=>{if(App.screen!=='play'&&App.screen!=='settle')return;App.paused=true;const S=App.S;$('pauseSub').textContent=GNAME[S.game]+' · '+S.players[S.cur].name+(S.duel?'':' · Volée '+S.vol[S.cur]+' / 3');
