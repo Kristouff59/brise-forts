@@ -2297,8 +2297,8 @@ const DOIGTS=(()=>{
       X.strokeStyle='#fff';X.lineWidth=1.5;X.strokeRect(x,y,34,22)};
     [['hand','main : −50'],['x2','bord d’un doigt'],['x3','entre deux doigts']].forEach(([st,lb],i)=>{sw(lx+16,ly+14+i*30,st);X.fillStyle=chalk;X.font=UF(CF,20);X.textAlign='left';X.fillText(lb,lx+60,ly+26+i*30)});
     // fléchettes restantes
-    const vd=uiDarts(),dx=W-200,dy=H-96;X.fillStyle='rgba(20,26,23,.9)';rr(dx,dy,180,78,10);X.fill();X.strokeStyle='#7a5230';X.lineWidth=3;rr(dx,dy,180,78,10);X.stroke();
-    for(let j=0;j<3;j++)uiDartIco(X,dx+40+j*50,dy+42,62,j<vd,'#ffb020');
+    const vd=uiDarts(),dx=W-220,dy=H-114;X.fillStyle='rgba(20,26,23,.9)';rr(dx,dy,200,98,10);X.fill();X.strokeStyle='#7a5230';X.lineWidth=3;rr(dx,dy,200,98,10);X.stroke();
+    for(let j=0;j<3;j++)uiDartIco(X,dx+44+j*56,dy+56,64,j<vd,'#ffb020');
     X.textBaseline='alphabetic'}
   function card(c){if(!okI(DI.bg)||!okI(DI.palm)||!okI(DI.dart0)||!okI(DI.sisal))return false;const x=c.getContext('2d'),w=c.width,h=c.height;
     const b=boardCanvas(),sc=h*1.05/b.height;x.save();x.translate(w*.62,h*.52);x.scale(sc,sc);x.translate(-CX,-CY);
@@ -2622,9 +2622,9 @@ const DERBY=(()=>{
         X.fillStyle='#111';X.font='900 16px Inter,system-ui,sans-serif';X.textAlign='center';X.textBaseline='middle';X.fillText(i+1,bx,by+1)}}
     plaques(X);drawWheel(X,1305,422,150,M_.val,M_.flash,t)}
   function render(){const sh=(M()-.5)*FX.shake;ctx.setTransform(view.s,0,0,view.s,view.ox+sh*view.s,view.oy);scene(ctx,clock);drawFx()}
-  function gui(){if(!M_)return;const {W,H}=UIK(),X=ctx;const vd=uiDarts(),dx=W-200,dy=H-96;
-    X.fillStyle='rgba(40,10,14,.9)';rr(dx,dy,180,78,10);X.fill();X.strokeStyle='#d4a24a';X.lineWidth=3;rr(dx,dy,180,78,10);X.stroke();
-    for(let j=0;j<3;j++)uiDartIco(X,dx+40+j*50,dy+42,62,j<vd,'#ffd24a');
+  function gui(){if(!M_)return;const {W,H}=UIK(),X=ctx;const vd=uiDarts(),dx=W-220,dy=H-114;
+    X.fillStyle='rgba(40,10,14,.9)';rr(dx,dy,200,98,10);X.fill();X.strokeStyle='#d4a24a';X.lineWidth=3;rr(dx,dy,200,98,10);X.stroke();
+    for(let j=0;j<3;j++)uiDartIco(X,dx+44+j*56,dy+56,64,j<vd,'#ffd24a');
     X.textBaseline='alphabetic'}
   function card(c){if(c.dataset.thumb)return true;const x=c.getContext('2d'),w=c.width,h=c.height,sv=M_;
     M_={n:3,players:[{name:'',color:'#c92a2a'},{name:'',color:'#2b8a3e'},{name:'',color:'#3b5bdb'}],len:20,cur:-1,phase:'over',val:sv?sv.val:deal(),flash:{},ps:[{disp:14,pos:14,gal:0},{disp:9,pos:9,gal:0},{disp:17,pos:17,gal:0}]};
