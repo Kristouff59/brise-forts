@@ -7775,7 +7775,7 @@ const CLASSIC=(()=>{
       b.plan={n:pick.n,sc:pick.sc};return tgt(pick.n)}
     function botStep(dt){const b=M_.bs;if(!b)return;b.pt+=dt;const bot=M_.players[M_.cur].bot;
       if(b.proj){b.proj.t+=dt;if(b.proj.t>=b.proj.d){const h=b.proj.h;b.proj=null;const p=P(),r0=is01?p.rem:0;App.dart(h);
-          const good=h.m===3||h.n===25,last=M_.vol[M_.vol.length-1],bad=h.n===0||(last&&(last.bust||!last.ok));b.pose=M_.winner>=0||good?'joy':bad?'sad':'idle';{const B=BOTS[M_.players[M_.cur].bot-1];if(M_.winner>=0)M_.quip={t:B.q[2],life:3};else if(good&&Math.random()<.7)M_.quip={t:B.q[0],life:1.8};else if(bad&&Math.random()<.5)M_.quip={t:B.q[1],life:1.8}}b.pt=0;b.st='wait';b.t=M_.winner>=0?3:.75}return}
+          const last=M_.vol[M_.vol.length-1],good=!!last&&last.ok&&!last.bust&&(is01?(last.pts||0)>=48:(last.mk||0)>=3||(h.n===25&&(last.mk||0)>=2)),bad=h.n===0||(last&&(last.bust||!last.ok));b.pose=M_.winner>=0||good?'joy':bad?'sad':'idle';{const B=BOTS[M_.players[M_.cur].bot-1];if(M_.winner>=0)M_.quip={t:B.q[2],life:3};else if(good&&Math.random()<.7)M_.quip={t:B.q[0],life:1.8};else if(bad&&Math.random()<.5)M_.quip={t:B.q[1],life:1.8}}b.pt=0;b.st='wait';b.t=M_.winner>=0?3:.75}return}
       if(!bot||M_.phase!=='play'||App.screen!=='play'||App.paused||M_.vol.length>=3)return;
       b.t-=dt;if(b.t>0)return;
       if(b.st==='wait'){b.st='aim';b.pose='aim';b.pt=0;b.t=.55+Math.random()*.25;return}
