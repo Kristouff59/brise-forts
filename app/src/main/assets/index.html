@@ -7726,16 +7726,40 @@ const CLASSIC=(()=>{
       if(is01){const o=M_.o;if(!p.opened)return {n:20,m:2};const co=checkout(p.rem,left,o.out);if(co)return co[0];
         if(p.rem>60)return {n:p.rem>=100||p.rem-60>=2?20:19,m:p.rem-60>=2||o.out==='S'?3:1};
         for(const lv of [40,32,36,24,16,20,8,12,4,2])if(p.rem-lv>=1&&p.rem-lv<=20)return {n:p.rem-lv,m:1};return {n:Math.min(20,Math.max(1,p.rem-2)),m:1}}
+      // Stratégie Cricket : on réagit au jeu adverse.
+      // danger = numéros qu'un adversaire a fermés et pas moi (il peut y marquer) ; scoring = mes numéros fermés encore ouverts chez quelqu'un.
       const mode=M_.o.mode,oth=M_.ps.filter((q,i)=>i!==M_.cur),open=CN.filter(n=>p.mk[n]<3),lv=M_.players[M_.cur].bot||5,weak=lv<=3,
-        tgt=n=>n===25?{n:25,m:weak?1:2}:{n,m:weak?1:3},vv=n=>n===25?21:n,best=a=>a.slice().sort((x,y)=>(vv(y)+p.mk[y]*6)-(vv(x)+p.mk[x]*6))[0],
+        tgt=n=>n===25?{n:25,m:weak||left<3&&3-p.mk[25]<=1?1:2}:{n,m:weak?1:3},vv=n=>n===25?(lv>=6?22:16):n,
         danger=open.filter(n=>oth.some(q=>q.mk[n]>=3)),scoring=CN.filter(n=>p.mk[n]>=3&&oth.some(q=>q.mk[n]<3)),
-        omax=Math.max(...oth.map(q=>q.pts),0),omin=Math.min(...oth.map(q=>q.pts));
-      if(mode===0){if(!open.length)return tgt(scoring.sort((a,b)=>vv(b)-vv(a))[0]||20);
-        if(omax>p.pts&&scoring.length&&(!danger.length||omax-p.pts>=40))return tgt(scoring.sort((a,b)=>vv(b)-vv(a))[0]);
-        if(danger.length)return tgt(best(danger));return tgt(best(open))}
-      if(mode===1){if(danger.length)return tgt(best(danger));if(open.length&&!(p.pts>omin&&scoring.length&&Math.random()<.4))return tgt(best(open));
-        const lead=oth.reduce((a,q)=>q.pts<a.pts?q:a,oth[0]),give=CN.filter(n=>p.mk[n]>=3&&lead&&lead.mk[n]<3).sort((a,b)=>vv(b)-vv(a));return tgt(give[0]||best(open)||20)}
-      return tgt(best(open)||20)}
+        omax=Math.max(...oth.map(q=>q.pts),0),omin=Math.min(...oth.map(q=>q.pts)),
+        oppMk=n=>Math.max(...oth.map(q=>Math.min(3,q.mk[n]))),
+        // valeur d'un numéro à fermer : sa valeur, + ce que l'adversaire y a déjà (course), + ce que j'y ai déjà (finir ce qui est commencé)
+        closeVal=n=>vv(n)+oppMk(n)*7+p.mk[n]*9,
+        bestClose=a=>a.slice().sort((x,y)=>closeVal(y)-closeVal(x))[0],
+        threatOf=a=>a.reduce((m,n)=>Math.max(m,vv(n)),0);
+      if(mode===0){const gap=p.pts-omax,threat=threatOf(danger),myPts=threatOf(scoring);
+        if(!open.length)return tgt(scoring.sort((a,b)=>vv(b)-vv(a))[0]||20);
+        // je mène ou j'ai tout fermé sauf peu : fermer ce que l'adversaire a fermé (il ne pourra plus marquer), puis finir pour gagner
+        if(gap>=0){if(danger.length)return tgt(bestClose(danger));
+          // avance confortable : on ferme la suite ; avance fragile face à ses numéros ouverts : on consolide en marquant
+          if(scoring.length&&gap<myPts&&open.length>2&&Math.random()<.5)return tgt(scoring.sort((a,b)=>vv(b)-vv(a))[0]);
+          return tgt(bestClose(open))}
+        // je suis derrière
+        if(danger.length){
+          // petit retard et grosse menace : on lui coupe d'abord son numéro
+          if(!scoring.length||-gap<threat*3||vv(danger[0])>=myPts)return tgt(bestClose(danger));
+          return tgt(scoring.sort((a,b)=>vv(b)-vv(a))[0])}
+        if(scoring.length)return tgt(scoring.sort((a,b)=>vv(b)-vv(a))[0]);
+        return tgt(bestClose(open))}
+      if(mode===1){// Cut-throat : les points vont aux adversaires, le moins de points gagne
+        if(danger.length)return tgt(bestClose(danger));
+        const lead=oth.reduce((a,q)=>q.pts<a.pts?q:a,oth[0]),give=lead?CN.filter(n=>p.mk[n]>=3&&lead.mk[n]<3).sort((a,b)=>vv(b)-vv(a)):[];
+        if(give.length&&p.pts>lead.pts)return tgt(give[0]);
+        if(open.length)return tgt(bestClose(open));
+        return tgt(give[0]||scoring[0]||20)}
+      // Sans points : course à la fermeture, en coupant d'abord ce que l'adversaire est près de finir
+      if(!open.length)return tgt(20);
+      return tgt(open.slice().sort((x,y)=>(closeVal(y)+(oppMk(y)>=2?12:0))-(closeVal(x)+(oppMk(x)>=2?12:0)))[0])}
     function botStep(dt){const b=M_.bs;if(!b)return;b.pt+=dt;const bot=M_.players[M_.cur].bot;
       if(b.proj){b.proj.t+=dt;if(b.proj.t>=b.proj.d){const h=b.proj.h;b.proj=null;const p=P(),r0=is01?p.rem:0;App.dart(h);
           const good=h.m===3||h.n===25,last=M_.vol[M_.vol.length-1],bad=h.n===0||(last&&(last.bust||!last.ok));b.pose=M_.winner>=0||good?'joy':bad?'sad':'idle';{const B=BOTS[M_.players[M_.cur].bot-1];if(M_.winner>=0)M_.quip={t:B.q[2],life:3};else if(good&&Math.random()<.7)M_.quip={t:B.q[0],life:1.8};else if(bad&&Math.random()<.5)M_.quip={t:B.q[1],life:1.8}}b.pt=0;b.st='wait';b.t=M_.winner>=0?3:.75}return}
@@ -7793,14 +7817,15 @@ const CLASSIC=(()=>{
         else if(tr.length===3&&new Set(tr.map(d=>d.h.n)).size===3){title='WHITE HORSE';lvl=3}
         else if(M_.vm>=5){title=M_.vm+' MARKS';lvl=M_.vm>=8?3:M_.vm>=7?2:1}}
       if(!title)return;F().ban=[];M_.ex={items,title,sub,lvl,t:-.5,k:0,tt:0}}
+    const EXD=.75;
     function exStep(dt){const e=M_.ex;if(!e)return;e.t+=dt;const n=e.items.length;
-      while(e.k<n&&e.t>=e.k*.38){CS.slam(e.k);F().shake=8+e.k*3;e.k++}
-      const tt=n*.38+.05;if(!e.tt&&e.t>=tt){e.tt=1;F().flash=.4;F().fcol='#ffd166';if(e.lvl>=3){CS.crowd(1.1,3.4);fireworks(5)}else if(e.lvl>=1){CS.crowd(.45+e.lvl*.25,2.2);fireworks(e.lvl)}else CS.crowd(.4,1.5)}
-      if(e.t>tt+2)M_.ex=null}
-    function exDraw(X,W,H){const e=M_.ex;if(!e||e.t<0)return;const n=e.items.length,tt=n*.38+.05,out=Math.max(0,e.t-(tt+1.6))/.4,al=1-Math.min(1,out),cy=H*.42,bh=300;
+      while(e.k<n&&e.t>=e.k*EXD){CS.slam(e.k);F().shake=8+e.k*3;e.k++}
+      const tt=n*EXD+.3;if(!e.tt&&e.t>=tt){e.tt=1;F().flash=.4;F().fcol='#ffd166';if(e.lvl>=3){CS.crowd(1.1,3.4);fireworks(5)}else if(e.lvl>=1){CS.crowd(.45+e.lvl*.25,2.2);fireworks(e.lvl)}else CS.crowd(.4,1.5)}
+      if(e.t>tt+2.2)M_.ex=null}
+    function exDraw(X,W,H){const e=M_.ex;if(!e||e.t<0)return;const n=e.items.length,tt=n*EXD+.3,out=Math.max(0,e.t-(tt+1.6))/.4,al=1-Math.min(1,out),cy=H*.42,bh=300;
       X.save();X.globalAlpha=.78*al;X.fillStyle='#05060b';X.fillRect(0,cy-bh/2,W,bh);X.globalAlpha=al;X.fillStyle='#ffd166';X.fillRect(0,cy-bh/2,W,3);X.fillRect(0,cy+bh/2-3,W,3);
       const sz=Math.min(130,W/(n+2)),gap=sz*1.25,x0=W/2-(n-1)*gap/2,iy=cy-48;
-      e.items.forEach((it,i)=>{const u=e.t-i*.38;if(u<0)return;const k=u<.18?1.7-u/.18*.7:1;X.save();X.translate(x0+i*gap,iy);X.scale(k,k);X.globalAlpha=al*Math.min(1,u*6);
+      e.items.forEach((it,i)=>{const u=e.t-i*EXD;if(u<0)return;const k=u<.18?1.7-u/.18*.7:1;X.save();X.translate(x0+i*gap,iy);X.scale(k,k);X.globalAlpha=al*Math.min(1,u*6);
         if(it.mk){X.globalCompositeOperation='lighter';X.globalAlpha*=.5;X.drawImage(glow('#ffd166'),-sz,-sz,sz*2,sz*2);X.globalCompositeOperation='source-over';X.globalAlpha=al*Math.min(1,u*6);drawMark(X,0,0,sz,it.mk,1,'#ffd166')}
         else{X.font=NF(sz*.75);X.textAlign='center';X.textBaseline='middle';X.lineWidth=8;X.strokeStyle='rgba(0,0,0,.6)';X.strokeText(it.t,0,0);X.fillStyle='#fff';X.fillText(it.t,0,0)}X.restore()});
       if(e.t>=tt){const u=e.t-tt,k=u<.25?.5+u/.25*.5*1.1:1;X.save();X.translate(W/2,cy+78);X.scale(k,k);X.textAlign='center';X.textBaseline='middle';X.globalCompositeOperation='lighter';X.globalAlpha=al*.6;X.drawImage(glow('#ffb020'),-300,-110,600,220);
