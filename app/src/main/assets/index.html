@@ -7726,40 +7726,36 @@ const CLASSIC=(()=>{
       if(is01){const o=M_.o;if(!p.opened)return {n:20,m:2};const co=checkout(p.rem,left,o.out);if(co)return co[0];
         if(p.rem>60)return {n:p.rem>=100||p.rem-60>=2?20:19,m:p.rem-60>=2||o.out==='S'?3:1};
         for(const lv of [40,32,36,24,16,20,8,12,4,2])if(p.rem-lv>=1&&p.rem-lv<=20)return {n:p.rem-lv,m:1};return {n:Math.min(20,Math.max(1,p.rem-2)),m:1}}
-      // Stratégie Cricket : on réagit au jeu adverse.
-      // danger = numéros qu'un adversaire a fermés et pas moi (il peut y marquer) ; scoring = mes numéros fermés encore ouverts chez quelqu'un.
-      const mode=M_.o.mode,oth=M_.ps.filter((q,i)=>i!==M_.cur),open=CN.filter(n=>p.mk[n]<3),lv=M_.players[M_.cur].bot||5,weak=lv<=3,
-        tgt=n=>n===25?{n:25,m:weak||left<3&&3-p.mk[25]<=1?1:2}:{n,m:weak?1:3},vv=n=>n===25?(lv>=6?22:16):n,
-        danger=open.filter(n=>oth.some(q=>q.mk[n]>=3)),scoring=CN.filter(n=>p.mk[n]>=3&&oth.some(q=>q.mk[n]<3)),
-        omax=Math.max(...oth.map(q=>q.pts),0),omin=Math.min(...oth.map(q=>q.pts)),
-        oppMk=n=>Math.max(...oth.map(q=>Math.min(3,q.mk[n]))),
-        // valeur d'un numéro à fermer : sa valeur, + ce que l'adversaire y a déjà (course), + ce que j'y ai déjà (finir ce qui est commencé)
-        closeVal=n=>vv(n)+oppMk(n)*7+p.mk[n]*9,
-        bestClose=a=>a.slice().sort((x,y)=>closeVal(y)-closeVal(x))[0],
-        threatOf=a=>a.reduce((m,n)=>Math.max(m,vv(n)),0);
-      if(mode===0){const gap=p.pts-omax,threat=threatOf(danger),myPts=threatOf(scoring);
-        if(!open.length)return tgt(scoring.sort((a,b)=>vv(b)-vv(a))[0]||20);
-        // je mène ou j'ai tout fermé sauf peu : fermer ce que l'adversaire a fermé (il ne pourra plus marquer), puis finir pour gagner
-        if(gap>=0){if(danger.length)return tgt(bestClose(danger));
-          // avance confortable : on ferme la suite ; avance fragile face à ses numéros ouverts : on consolide en marquant
-          if(scoring.length&&gap<myPts&&open.length>2&&Math.random()<.5)return tgt(scoring.sort((a,b)=>vv(b)-vv(a))[0]);
-          return tgt(bestClose(open))}
-        // je suis derrière
-        if(danger.length){
-          // petit retard et grosse menace : on lui coupe d'abord son numéro
-          if(!scoring.length||-gap<threat*3||vv(danger[0])>=myPts)return tgt(bestClose(danger));
-          return tgt(scoring.sort((a,b)=>vv(b)-vv(a))[0])}
-        if(scoring.length)return tgt(scoring.sort((a,b)=>vv(b)-vv(a))[0]);
-        return tgt(bestClose(open))}
-      if(mode===1){// Cut-throat : les points vont aux adversaires, le moins de points gagne
-        if(danger.length)return tgt(bestClose(danger));
-        const lead=oth.reduce((a,q)=>q.pts<a.pts?q:a,oth[0]),give=lead?CN.filter(n=>p.mk[n]>=3&&lead.mk[n]<3).sort((a,b)=>vv(b)-vv(a)):[];
-        if(give.length&&p.pts>lead.pts)return tgt(give[0]);
-        if(open.length)return tgt(bestClose(open));
-        return tgt(give[0]||scoring[0]||20)}
-      // Sans points : course à la fermeture, en coupant d'abord ce que l'adversaire est près de finir
-      if(!open.length)return tgt(20);
-      return tgt(open.slice().sort((x,y)=>(closeVal(y)+(oppMk(y)>=2?12:0))-(closeVal(x)+(oppMk(x)>=2?12:0)))[0])}
+      // Stratégie Cricket : chaque option (fermer un numéro, marquer sur un numéro) reçoit une note selon la situation,
+      // puis le bot tire au sort parmi les meilleures, avec plus de hasard pour les petits niveaux. Chaque bot a sa personnalité
+      // (plus ou moins porté sur les points). Le plan est gardé pour la volée tant qu'il reste valable, comme un humain.
+      const mode=M_.o.mode,oth=M_.ps.filter((q,i)=>i!==M_.cur),k=M_.players[M_.cur].bot||5,lv=k,weak=lv<=3,
+        tgt=n=>n===25?{n:25,m:weak||3-p.mk[25]<=1?1:2}:{n,m:weak?1:3},vv=n=>n===25?(lv>=6?20:13):n,
+        oppMk=n=>Math.max(...oth.map(q=>Math.min(3,q.mk[n]))),isDanger=n=>p.mk[n]<3&&oth.some(q=>q.mk[n]>=3),
+        canScore=n=>p.mk[n]>=3&&oth.some(q=>q.mk[n]<3),
+        danger=CN.filter(isDanger),omax=Math.max(...oth.map(q=>q.pts),0),omin=Math.min(...oth.map(q=>q.pts)),
+        gap=p.pts-omax,threat=danger.reduce((m,n)=>Math.max(m,vv(n)),0),
+        PT=[1.35,.8,1.05,1.4,1.1,.85,1.2,1][k-1]||1,           // goût pour les points
+        TEMP=1.6+(8-lv)*1.3,                                 // hasard dans les choix
+        b=M_.bs||{};
+      function note(n,sc){
+        if(mode===2){if(sc)return -99;return vv(n)*.4+p.mk[n]*8+(oppMk(n)>=2?5:0)}
+        if(mode===1){const lead=oth.reduce((a,q)=>q.pts<a.pts?q:a,oth[0]);
+          if(sc){if(!lead||lead.mk[n]>=3||p.pts<=lead.pts)return -99;return 14+vv(n)*.5+Math.min(20,(p.pts-lead.pts)/4)}
+          return vv(n)*.5+p.mk[n]*7+oppMk(n)*3+(isDanger(n)?22:0)}
+        if(sc){if(gap>=0)return (gap<threat*2?10:-4)*PT+vv(n)*.3;          // déjà devant : marquer pour consolider seulement si l'avance est fragile
+          return (18+Math.min(26,-gap/3))*PT+vv(n)*.5}                      // derrière : remonter au score sur son numéro
+        let v=vv(n)*.6+p.mk[n]*7+oppMk(n)*3;
+        if(isDanger(n)){const near=-gap<=threat;v+=gap>=0?24:near?18:danger.length>=3?16:3/PT}
+        else if(gap<0&&!CN.some(canScore))v+=8*PT;                          // derrière sans numéro pour marquer : en prendre un
+        if(CN.filter(x=>p.mk[x]<3).length<=2&&gap>=0)v+=12;                 // presque fini et devant : finir
+        return v}
+      if(b.plan&&M_.vol.length>0){const q=b.plan;if(q.sc?canScore(q.n)&&(mode!==0||gap<threat*3):p.mk[q.n]<3)return tgt(q.n)}
+      const opts=[];CN.forEach(n=>{if(p.mk[n]<3)opts.push({n,sc:0,v:note(n,0)});else if(canScore(n))opts.push({n,sc:1,v:note(n,1)})});
+      if(!opts.length)return tgt(20);
+      const mx=Math.max(...opts.map(o=>o.v)),w=opts.map(o=>o.v<mx-14?0:Math.exp((o.v-mx)/TEMP)),tw=w.reduce((a,x)=>a+x,0);
+      let r=Math.random()*tw,pick=opts[0];for(let i=0;i<opts.length;i++){r-=w[i];if(r<=0){pick=opts[i];break}}
+      b.plan={n:pick.n,sc:pick.sc};return tgt(pick.n)}
     function botStep(dt){const b=M_.bs;if(!b)return;b.pt+=dt;const bot=M_.players[M_.cur].bot;
       if(b.proj){b.proj.t+=dt;if(b.proj.t>=b.proj.d){const h=b.proj.h;b.proj=null;const p=P(),r0=is01?p.rem:0;App.dart(h);
           const good=h.m===3||h.n===25,last=M_.vol[M_.vol.length-1],bad=h.n===0||(last&&(last.bust||!last.ok));b.pose=M_.winner>=0||good?'joy':bad?'sad':'idle';{const B=BOTS[M_.players[M_.cur].bot-1];if(M_.winner>=0)M_.quip={t:B.q[2],life:3};else if(good&&Math.random()<.7)M_.quip={t:B.q[0],life:1.8};else if(bad&&Math.random()<.5)M_.quip={t:B.q[1],life:1.8}}b.pt=0;b.st='wait';b.t=M_.winner>=0?3:.75}return}
