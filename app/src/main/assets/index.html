@@ -7956,8 +7956,7 @@ const CLASSIC=(()=>{
       if(!hs.length){X.font=IF(600,16);X.fillStyle='rgba(255,255,255,.4)';X.fillText('Aucune pour l’instant',x+18,y+56+rh/2);return}
       hs.slice(0,n).forEach((e,k)=>{const yy=y+56+k*rh+rh/2;X.globalAlpha=k===0?1:Math.max(.45,1-k*.1);
         if(k===0){X.fillStyle='rgba(255,255,255,.07)';X.fillRect(x+8,yy-rh/2+3,w-16,rh-6)}
-        X.textAlign='left';X.font=NF(38);X.fillStyle=e.bust?'#ff6b78':e.r==='= 180'?'#ffd166':'#fff';X.fillText(e.bust?'BUST':e.r.replace('= ',''),x+18,yy+2);
-        X.textAlign='right';X.font=IF(700,16);X.fillStyle='rgba(255,255,255,.6)';X.fillText('reste '+e.rem,x+w-18,yy+2)});X.globalAlpha=1}
+        X.textAlign='left';X.font=NF(38);X.fillStyle=e.bust?'#ff6b78':e.r==='= 180'?'#ffd166':'#fff';X.fillText(e.bust?'BUST':e.r.replace('= ',''),x+18,yy+2);});X.globalAlpha=1}
     function gui01(X,W,H,L,p,pl,col){const hw=Math.min(280,(L.bx-L.br*1.35)*.26),lx=60+hw+20,lw=L.bx-L.br*1.35-lx-30-rsv(L),cx=lx+lw/2;
       histPanel(X,40,H*.12,hw,(M_.n>1?H-122-26:H-30)-H*.12);
       X.textAlign='center';X.fillStyle=col;X.font=IF(800,34);X.fillText(uiFit(pl.name,lw),cx,H*.17);
