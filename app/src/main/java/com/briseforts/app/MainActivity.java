@@ -121,6 +121,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        takeLink(getIntent());
         web.addJavascriptInterface(new Bridge(), "AndroidBLE");
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
@@ -230,7 +231,31 @@ public class MainActivity extends Activity {
     /* Pont JavaScript                                                     */
     /* ------------------------------------------------------------------ */
 
+    // lien d'invitation au mode en ligne : dartsarcade://join/CODE
+    private String pendingLink = null;
+    private void takeLink(Intent it) {
+        try { if (it != null && it.getData() != null && "dartsarcade".equals(it.getData().getScheme())) pendingLink = it.getData().toString(); } catch (Throwable ignored) { }
+    }
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        takeLink(intent);
+        if (pendingLink != null && web != null) {
+            final String l = pendingLink.replace("\\", "").replace("'", "");
+            pendingLink = null;
+            web.evaluateJavascript("window.__link&&window.__link('" + l + "')", null);
+        }
+    }
+
     private class Bridge {
+        // partage du texte d'invitation (mode en ligne)
+        @JavascriptInterface
+        public void share(final String text) { ui.post(() -> { try {
+            Intent i = new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT, text);
+            startActivity(Intent.createChooser(i, "Inviter"));
+        } catch (Throwable ignored) { } }); }
+        @JavascriptInterface
+        public String launchLink() { String l = pendingLink; pendingLink = null; return l == null ? "" : l; }
         // Philips Hue : requêtes HTTPS vers le pont du réseau local (certificat auto-signé accepté uniquement pour une adresse locale)
         @JavascriptInterface
         public void hueHttp(final int id, final String method, final String url, final String body, final String key) {
