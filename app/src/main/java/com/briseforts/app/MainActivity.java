@@ -40,6 +40,7 @@ import android.util.Base64;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -60,6 +61,8 @@ public class MainActivity extends Activity {
     private static final UUID SERVICE = UUID.fromString("442f1570-8a00-9a28-cbe1-e1d4212d53eb");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private static final int REQ_PERMS = 42;
+    private static final int REQ_MEDIA = 43;
+    private PermissionRequest pendingMedia;
     private static final long SCAN_TIMEOUT_MS = 12000;
 
     private WebView web;
@@ -103,7 +106,25 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setSupportZoom(false);
         s.setTextZoom(100); // ignore la taille de police du système : sinon l'interface déborde
-        web.setWebChromeClient(new WebChromeClient());
+        // micro et caméra pour la voix et la vidéo en ligne : on demande l'autorisation Android puis on l'accorde à la page
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> {
+                    java.util.List<String> need = new java.util.ArrayList<>();
+                    for (String r : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) need.add(Manifest.permission.RECORD_AUDIO);
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) need.add(Manifest.permission.CAMERA);
+                    }
+                    java.util.List<String> missing = new java.util.ArrayList<>();
+                    if (Build.VERSION.SDK_INT >= 23) for (String p : need) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
+                    if (missing.isEmpty()) { request.grant(request.getResources()); return; }
+                    if (pendingMedia != null) { try { pendingMedia.deny(); } catch (Exception ignored) { } }
+                    pendingMedia = request;
+                    requestPermissions(missing.toArray(new String[0]), REQ_MEDIA);
+                });
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
@@ -352,6 +373,17 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == REQ_MEDIA) {
+            PermissionRequest r = pendingMedia; pendingMedia = null;
+            if (r == null) return;
+            java.util.List<String> ok = new java.util.ArrayList<>();
+            for (String res : r.getResources()) {
+                String p = PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) ? Manifest.permission.RECORD_AUDIO : PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res) ? Manifest.permission.CAMERA : null;
+                if (p != null && checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) ok.add(res);
+            }
+            if (ok.isEmpty()) r.deny(); else r.grant(ok.toArray(new String[0]));
+            return;
+        }
         if (requestCode != REQ_PERMS) return;
         if (hasPermissions()) {
             if (pendingConnect) { pendingConnect = false; startConnect(); }
