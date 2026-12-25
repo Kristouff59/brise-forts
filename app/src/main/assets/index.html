@@ -1925,9 +1925,10 @@ const BASEBALL=(()=>{
     ctx.fillStyle=col;rr(-9,-34,18,26,6);ctx.fill();ctx.fillStyle='#f0c9a0';ctx.beginPath();ctx.arc(0,-42,8,0,7);ctx.fill();ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,-45,8.5,Math.PI,0);ctx.fill();ctx.fillRect(0,-46,13,3);
     ctx.strokeStyle='#e9ecef';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-4,-8);ctx.lineTo(-6+Math.sin(pose)*4,2);ctx.moveTo(4,-8);ctx.lineTo(6-Math.sin(pose)*4,2);ctx.stroke();ctx.restore()}
   function render(){
-    const th=M_.th,bk=['bg_day','bg_sunset','bg_night'][TH.indexOf(th)];
+    let ti=TH.indexOf(M_.th);if(ti<0&&M_.th&&M_.th.sky){ti=TH.findIndex(t=>t.sky[0]===M_.th.sky[0]);if(ti>=0)M_.th=TH[ti]}// état reçu en ligne : on retrouve le décor
+    const th=M_.th,bk=['bg_day','bg_sunset','bg_night'][ti];
     M_.yT=0;
-    if(bok(bk)){const bg=BI[bk];ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=['#5fb2ee','#6b4f8f','#07102a'][TH.indexOf(th)];ctx.fillRect(0,0,cv.width,cv.height);
+    if(bok(bk)){const bg=BI[bk];ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=['#5fb2ee','#6b4f8f','#07102a'][ti];ctx.fillRect(0,0,cv.width,cv.height);
       const aTop=Math.max(0,view.oy),aH=cv.height-aTop,s2=cv.width/1600,visH=aH/s2;
       if(visH<900){const yT=Math.max(0,Math.min(900-visH,826-visH));M_.yT=yT;ctx.setTransform(s2,0,0,s2,0,aTop-yT*s2)}else ctx.setTransform(view.s,0,0,view.s,view.ox,view.oy);
       const EX=(bg.naturalWidth-1600)/2;ctx.drawImage(bg,-EX,0,bg.naturalWidth,900);ctx.save();ctx.translate(0,900);ctx.scale(1,-1);ctx.drawImage(bg,0,0,bg.naturalWidth,900,-EX,-900,bg.naturalWidth,900);ctx.restore();
@@ -7780,7 +7781,7 @@ const CLASSIC=(()=>{
       M_.ps=players.map(()=>is01?{rem:o.start,disp:o.start,start:o.start,opened:o.inn==='S',vols:0,darts:0,scored:0,best:0,pop:0,last:null}:
         {mk:{20:0,19:0,18:0,17:0,16:0,15:0,25:0},anim:{},pts:0,disp:0,vols:0,darts:0,marks:0,best:0,pop:0,last:null})}
     function turn(){const p=P(),bt=M_.players[M_.cur].bot;return {p:M_.cur,title:M_.players[M_.cur].name,tag:'Volée '+Math.min(p.vols+1,MAXR)+' / '+MAXR,sub:(bt?'Bot niveau '+bt+' · ':'')+(is01?'Reste '+p.rem:p.pts+' pts')}}
-    function beginTurn(){M_.phase='play';M_.vol=[];M_.quip=null;M_.ve=0;M_.ex=null;{const q=P();q.sv=q.live||0}M_.bs={st:'wait',t:.9,pose:'idle',pt:0,proj:null};const p=P();if(is01)p.start=p.rem;M_.vm=0;M_.vpts=is01?0:p.pts}
+    function beginTurn(){M_.phase='play';M_.vol=[];M_.vn=(M_.vn||0)+1;M_.quip=null;M_.ve=0;M_.ex=null;{const q=P();q.sv=q.live||0}M_.bs={st:'wait',t:.9,pose:'idle',pt:0,proj:null};const p=P();if(is01)p.start=p.rem;M_.vm=0;M_.vpts=is01?0:p.pts}
     /* effets */
     const F=()=>M_.fx;
     function burst(x,y,n,cols,sp=1,ty='spark'){const f=F().parts;for(let i=0;i<n;i++){const a=Math.random()*6.283,v=(2+Math.random()*7)*sp;f.push({ty,x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(ty==='conf'?4:1.5),r:Math.random()*6,vr:(Math.random()-.5)*.4,s:ty==='conf'?6+Math.random()*7:2+Math.random()*3,c:cols[i%cols.length],life:ty==='conf'?2.2+Math.random():.6+Math.random()*.5})}if(f.length>500)f.splice(0,f.length-500)}
@@ -7884,7 +7885,7 @@ const CLASSIC=(()=>{
       if(M_.vol.length===3){if(M_.vm>p.best)p.best=M_.vm;volEnd()}
       return true}
     // historique des volées (les plus récentes d'abord)
-    function histPush(){if(!M_||M_.hp===M_.vol)return;M_.hp=M_.vol;const v=M_.vol,p=P(),bust=v.some(d=>d.bust);M_.hist=M_.hist||[];
+    function histPush(){if(!M_||M_.hp===M_.vol||(M_.vn!=null&&M_.hpn===M_.vn))return;M_.hp=M_.vol;M_.hpn=M_.vn;const v=M_.vol,p=P(),bust=v.some(d=>d.bust);M_.hist=M_.hist||[];
       M_.hist.unshift({i:M_.cur,l:v.map(d=>d.ok||d.bust?d.lbl:'×'),r:is01?(bust?'BUST':'= '+v.reduce((a,d)=>a+(d.pts||0),0)):(M_.vm?M_.vm+(M_.vm>1?' marques':' marque'):'0 marque'),bust,rem:is01?p.rem:0});if(M_.hist.length>40)M_.hist.length=40}
     function volEnd(){if(!M_||M_.ve)return;M_.ve=1;histPush();const v=M_.vol,p=P();let items=[],title='',sub='',lvl=1;
       if(is01){if(v.some(d=>d.bust))return;const tot=v.reduce((a,d)=>a+(d.pts||0),0);
@@ -7926,7 +7927,7 @@ const CLASSIC=(()=>{
       for(const k in M_.hl)M_.hl[k]=Math.max(0,M_.hl[k]-dt*.8);if(M_.quip){M_.quip.life-=dt;if(M_.quip.life<=0)M_.quip=null}}
     function idle(){return M_.t-M_.lastShot>.7&&!M_.ex&&!M_.fx.ban.some(b=>b.max>2&&b.life>.4)}
     function endTurn(){M_.phase='wait';const p=P();p.vols++;if(M_.winner>=0)return 'over';if(M_.ps.every(q=>q.vols>=MAXR))return 'over';return 'next'}
-    function advance(){if(M_.winner>=0||M_.ps.every(q=>q.vols>=MAXR))return true;M_.cur=(M_.cur+1)%M_.n;M_.vol=[];return true}
+    function advance(){if(M_.winner>=0||M_.ps.every(q=>q.vols>=MAXR))return true;M_.cur=(M_.cur+1)%M_.n;M_.vol=[];M_.vn=(M_.vn||0)+1;return true}
     function scores(){return M_.ps.map(p=>is01?p.rem:(M_.o.mode===2?p.marks:p.pts))}
     const avg=p=>p.darts?(is01?(p.live||0)/p.darts*3:p.marks/p.darts*3):0;
     const gavg=i=>{const q=M_.players[i],ps=M_.ps[i],g=gstat(q.id||('bot'+q.bot),is01?'x01':'cricket',q.bot,M_.saved?NM:NM-1)||[0,0];const a=g[0]+(M_.saved?0:(is01?(ps.live||0):ps.marks)),d=g[1]+(M_.saved?0:ps.darts);return d?a/d*3:null};
