@@ -8956,14 +8956,14 @@ const ONLINE=(()=>{
   // l'hôte prévient les autres des écrans de Siège / Brèche
   const _sfc=showFortCard,_bv=beginVolley,_sh=showHand;
   // bandeau « joueur suivant » des jeux en duel : l'hôte l'envoie, les invités l'affichent puis démarrent le tour avec le même tirage
-  const _db=duelBand,_bdt=beginDuelTurn;let bandSeed=null,bandT=null;
+  const _db=duelBand,_bdt=beginDuelTurn;let bandSeed=null,bandT=null,inND=0,pendBand=null;
   duelBand=function(){const r=_db.apply(this,arguments);if(App.online&&!App.online.guest&&ingame&&App.mod&&App.mod.snapGet){bandSeed=(Math.random()*2147483647)|0;
-      let m=null,ext=null;try{m=ser(App.mod.snapGet());ext=App.mod.extGet?App.mod.extGet():null}catch(e){}bcast({t:'ui',ui:'band',m,ext,cur:App.S.cur,seed:bandSeed,g:App.S.game})}return r};
+      let m=null,ext=null;try{m=ser(App.mod.snapGet());ext=App.mod.extGet?App.mod.extGet():null}catch(e){}const msg={t:'ui',ui:'band',m,ext,cur:App.S.cur,seed:bandSeed,g:App.S.game};if(inND)pendBand=msg;else bcast(msg)}return r};
   beginDuelTurn=function(){if(App.online&&bandSeed!=null){const sd=bandSeed;bandSeed=null;return withSeed(sd,()=>_bdt.apply(this,arguments))}return _bdt.apply(this,arguments)};
   function guestBand(m){if(!App.mod||!App.S||(m.g&&App.S.game!==m.g))return;clearTimeout(bandT);
     try{if(m.m)App.mod.snapSet(deser(m.m,App.mod.snapGet()));if(m.ext&&App.mod.extSet)App.mod.extSet(m.ext)}catch(e){}
     App.S.cur=m.cur;first=0;try{duelBand();SFX.turnDown()}catch(e){console.error(e)}App.screen='hand';
-    bandT=setTimeout(()=>{if(!ingame||App.screen!=='hand')return;try{SFX.turnUp()}catch(e){}bandSeed=m.seed;try{beginDuelTurn()}catch(e){console.error(e)}replayAt=Date.now()},1350)}
+    bandT=setTimeout(()=>{if(!ingame)return;if(App.screen!=='hand'){try{hideBand()}catch(e){}return}try{SFX.turnUp()}catch(e){}bandSeed=m.seed;try{beginDuelTurn()}catch(e){console.error(e)}replayAt=Date.now()},1350)}
   showFortCard=function(){const r=_sfc.apply(this,arguments);if(App.online&&!App.online.guest&&ingame){fortTick(true);bcast({t:'ui',ui:'card',S:plainS()})}return r};
   beginVolley=function(){const r=_bv.apply(this,arguments);if(App.online&&!App.online.guest&&ingame){fortTick(true);bcast({t:'ui',ui:'vol',S:plainS()})}return r};
   showHand=function(){const r=_sh.apply(this,arguments);if(App.online&&!App.online.guest&&ingame){fortTick(true);bcast({t:'ui',ui:'hand',S:plainS()})}return r};
@@ -9047,7 +9047,7 @@ const ONLINE=(()=>{
   function relayStart(g,len,seed){if(role!=='host'||!ingame||!App.P||!App.online)return;lastStart={t:'start',game:g,len,players:App.onlinePlayers,opts:{forts:3,mode:'gen'},P:ser(App.P),seed};bcast(lastStart);
     lastSent='';mirW=null;clearInterval(tick);tick=setInterval(hostTick,FORT(g)?50:250)}
   let nextSeed=null;// même tirage de départ chez tous (position de la main, etc.)
-  newDuel=function(g,len){const a=arguments,sd=nextSeed!=null?nextSeed:(Math.random()*2147483647)|0;nextSeed=null;const r=App.online?withSeed(sd,()=>_nd.apply(this,a)):_nd.apply(this,a);relayStart(g,len,sd);return r};
+  newDuel=function(g,len){const a=arguments,sd=nextSeed!=null?nextSeed:(Math.random()*2147483647)|0;nextSeed=null;inND=1;let r;try{r=App.online?withSeed(sd,()=>_nd.apply(this,a)):_nd.apply(this,a)}finally{inND=0}relayStart(g,len,sd);if(pendBand){const pb=pendBand;pendBand=null;if(App.online&&!App.online.guest)setTimeout(()=>bcast(pb),150)}return r};
   newSession=function(g){const r=_ns.apply(this,arguments);if(g!=='party')relayStart(g,null);return r};
   const _pm=partyMini,_ps=partyShow;
   function mfData(){return {c:el('rBand').style.getPropertyValue('--c'),f:el('rFor').textContent,l:el('rLine').textContent,ti:el('rTitle').textContent,s:el('rSub').innerHTML,r:el('rRank').innerHTML}}
