@@ -8002,6 +8002,25 @@ const CLASSIC=(()=>{
         X.fillStyle=d.ok?'rgba(255,255,255,.85)':'rgba(255,255,255,.4)';X.textAlign='center';fitF(X,d.lbl,sw-20,NF,h*.46);X.fillText(d.lbl,0,-h*.1);
         X.font=IF(700,h*.22);X.fillStyle='rgba(255,255,255,.6)';X.fillText(is01?(d.bust?'BUST':d.ok?'+'+d.pts:'×'):(d.mk&&CN.includes(d.h.n)?'●'.repeat(Math.min(3,d.mk))+(d.pts?'  +'+d.pts:''):'×'),0,h*.3);
         if(d.bust){X.strokeStyle='#ff2d3d';X.lineWidth=4;X.beginPath();X.moveTo(-sw/2+10,h/2-10);X.lineTo(sw/2-10,-h/2+10);X.stroke()}X.restore()}}
+    // écran partagé (en ligne) : n cases, 1 rangée jusqu'à 3 joueurs, 2 rangées au-delà ; caméra du joueur en fond
+    function splitTiles(X,W,H,vids){const n=M_.n,rows=n<=3?1:2,cols=Math.ceil(n/rows),g=3;
+      X.fillStyle='#000';X.fillRect(0,0,W,H);
+      for(let i=0;i<n;i++){const r=Math.floor(i/cols),inRow=r<rows-1?cols:n-cols*(rows-1),c=i-r*cols,tw=(W-g*(inRow-1))/inRow,th=(H-g*(rows-1))/rows,x=c*(tw+g),y=r*(th+g);
+        const q=M_.players[i],ps=M_.ps[i],v=vids[i],act=i===M_.cur&&M_.phase!=='done',sm=rows>1;
+        X.save();X.beginPath();X.rect(x,y,tw,th);X.clip();
+        if(v&&v.readyState>=2&&v.videoWidth>16){const vr=v.videoWidth/v.videoHeight,tr=tw/th;let sw=v.videoWidth,sh=v.videoHeight,sx=0,sy=0;if(vr>tr){sw=sh*tr;sx=(v.videoWidth-sw)/2}else{sh=sw/tr;sy=(v.videoHeight-sh)/2}
+          try{X.drawImage(v,sx,sy,sw,sh,x,y,tw,th)}catch(e){}X.fillStyle='rgba(0,0,0,.45)';X.fillRect(x,y,tw,th)}
+        else{const gr=X.createLinearGradient(x,y,x+tw,y+th);gr.addColorStop(0,'#1a2140');gr.addColorStop(1,'#0b0e1a');X.fillStyle=gr;X.fillRect(x,y,tw,th)}
+        const cx=x+tw/2,base=y+th*(sm?.5:.42);X.textAlign='center';X.textBaseline='middle';X.lineJoin='round';
+        const txt=(t,font,yy,fill,lw)=>{X.font=font;X.lineWidth=lw;X.strokeStyle='rgba(0,0,0,.75)';X.strokeText(t,cx,yy);X.fillStyle=fill;X.fillText(t,cx,yy)};
+        const ns=fitF(X,q.name,tw-30,f=>IF(800,f),sm?21:24);txt(q.name,IF(800,ns),base-(sm?52:84),q.color,5);
+        const sc=String(Math.round(is01?ps.disp:ps.disp));const ss=fitF(X,sc,tw-20,NF,sm?80:118);txt(sc,NF(ss),base,'#fff',10);
+        txt((is01?'Partie ':'MPR ')+f1(avg(ps))+(gavg(i)!=null?' · moy. '+f1(gavg(i)):''),IF(700,sm?15:16),base+(sm?48:72),'rgba(255,255,255,.92)',4);
+        if(!is01){const ms=sm?19:Math.min(24,tw/22),y2=base+(sm?80:122);CN.forEach((nn,k)=>{const xx=cx+(k-3)*ms*2.3;X.font=IF(800,ms*.62);X.fillStyle='rgba(255,255,255,.7)';X.fillText(nn===25?'B':nn,xx,y2-ms*.95);drawMark(X,xx,y2+ms*.2,ms*.8,ps.mk[nn],1,q.color)})}
+        if(act){X.lineWidth=6;X.strokeStyle=q.color;X.strokeRect(x+3,y+3,tw-6,th-6);
+          X.font=IF(900,sm?13:16);const lab='À toi',lw=X.measureText(lab).width+26;const py=sm?base-94:y+66;pnl(X,cx-lw/2,py,lw,sm?22:28,14,q.color);X.fillStyle='#111';X.fillText(lab,cx,py+(sm?11:14));
+          if(is01||sm===false){const sh=Math.min(sm?40:54,th*.14),sw=Math.min(tw*.8,340);dartSlots(X,cx-sw/2,y+th-sh-(sm?10:22),sw,sh)}}
+        X.restore()}}
     function drawMark(X,x,y,s,m,a,col){// 1 = /, 2 = X, 3 = X cerclé ; a : animation 0..1 du dernier trait
       X.lineCap='round';X.strokeStyle=col;X.lineWidth=Math.max(4,s*.13);const r=s*.34,seg=(x0,y0,x1,y1,u)=>{X.beginPath();X.moveTo(x0,y0);X.lineTo(x0+(x1-x0)*u,y0+(y1-y0)*u);X.stroke()};
       if(m>=1)seg(x-r,y+r,x+r,y-r,m===1?a:1);if(m>=2)seg(x-r,y-r,x+r,y+r,m===2?a:1);if(m>=3){X.beginPath();X.arc(x,y,s*.46,-Math.PI/2,-Math.PI/2+Math.PI*2*a);X.stroke()}}
@@ -8012,13 +8031,15 @@ const CLASSIC=(()=>{
       const ttl=is01?M_.o.start+' · '+(M_.o.inn==='D'?'Double in · ':'')+({S:'Simple out',D:'Double out',M:'Master out'})[M_.o.out]:'Cricket'+(M_.o.mode===1?' · Cut-throat':M_.o.mode===2?' · Sans points':'');
       X.font=IF(800,22);const tw=X.measureText(ttl).width+48;pnl(X,W/2-tw/2,16,tw,44,22,'rgba(255,255,255,.06)','rgba(255,255,255,.14)',1.5);X.fillStyle='#e6e9f2';X.textAlign='center';X.fillText(ttl,W/2,39);
       const p=P(),pl=M_.players[M_.cur],col=pl.color;
+      const SPL=typeof window.CLS_SPLIT==='function'?window.CLS_SPLIT():null;// en ligne : écran partagé, une case par joueur avec sa caméra
+      if(SPL){splitTiles(X,W,H,SPL);X.font=IF(800,22);pnl(X,W/2-tw/2,16,tw,44,22,'rgba(10,14,30,.85)','rgba(255,255,255,.14)',1.5);X.fillStyle='#e6e9f2';X.textAlign='center';X.fillText(ttl,W/2,39)}else{
       drawBoard(X,L);
       try{drawBotLayer(X,L)}catch(e){}
       // volée
       const vy=L.by+br*1.3+16,vw=br*2.5,vx=L.bx-vw/2;X.font=IF(700,18);X.fillStyle='rgba(255,255,255,.55)';X.textAlign='center';X.fillText('Volée '+Math.min(p.vols+1,MAXR)+' / '+MAXR,L.bx,vy);
       const sh2=Math.min(62,H-vy-150);dartSlots(X,vx+vw*.08,vy+18,vw*.84,Math.max(48,sh2));
       
-      if(is01)gui01(X,W,H,L,p,pl,col);else guiCricket(X,W,H,L,p,pl,col);
+      if(is01)gui01(X,W,H,L,p,pl,col);else guiCricket(X,W,H,L,p,pl,col);}
       // effets
       for(const q of f.parts){const a=Math.max(0,Math.min(1,q.life/(q.max||1)));
         if(q.ty==='ring'){const u=1-q.life/q.max;X.globalAlpha=1-u;X.strokeStyle=q.c;X.lineWidth=q.w*(1-u)+1;X.beginPath();X.arc(q.x,q.y,10+q.r*u,0,7);X.stroke()}
@@ -9159,8 +9180,13 @@ b.classList.toggle('lob',!ingame);
     el('avMic').className=AV.mic&&AV.micT?'':'off';el('avMic').innerHTML='🎤<i></i>';el('avMic').title=AV.mic?'Couper le micro':'Allumer le micro';
     avCur();specBadge()}
   // vidéo affichée : seulement en jeu, celle du téléphone du joueur dont c'est le tour (pas la sienne)
+  // écran partagé des Classiques : la vidéo de chaque joueur (la sienne comprise) sert de fond à sa case
+  function splitOn(){return !!(App.online&&ingame&&App.S&&(App.S.game==='x01'||App.S.game==='cricket')&&App.S.players)}
+  window.CLS_SPLIT=function(){if(!splitOn())return null;return App.S.players.map(p=>{if(p.dev===DEV){if(!AV.cam||!AV.camT)return null;let v=AV.meV;if(!v){v=AV.meV=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true}
+      if(!v.srcObject||v.srcObject.getVideoTracks()[0]!==AV.camT){v.srcObject=new MediaStream([AV.camT]);v.play().catch(()=>{})}return v}
+    const d=devOf(p.dev),w=AV.els.get(p.dev);return d&&d.cam&&w?w.querySelector('video'):null})};
   function avCur(){let cur=null;try{if(ingame&&App.S&&App.S.players&&App.S.players[App.S.cur]){cur=App.S.players[App.S.cur].dev;const nm=App.S.players[App.S.cur].name;AV.curName=nm}}catch(e){}
-    AV.els.forEach((w,dev)=>{const d=devOf(dev),show=dev===cur&&dev!==DEV&&!!(d&&d.cam);w.classList.toggle('nocam',!show);
+    const spl=splitOn();AV.els.forEach((w,dev)=>{const d=devOf(dev),show=!spl&&dev===cur&&dev!==DEV&&!!(d&&d.cam);w.classList.toggle('nocam',!show);
       if(show){w.querySelector('span').textContent=AV.curName||'';const c=App.S.players[App.S.cur].color;if(c)w.style.setProperty('--c',c)}})}
   function specBadge(){let s=el('olSpec');const me=room&&devOf(DEV),on=!!(ingame&&me&&me.spec);if(!s){if(!on)return;s=document.createElement('div');s.id='olSpec';s.textContent='Spectateur';document.body.appendChild(s)}s.classList.toggle('on',on)}
 
