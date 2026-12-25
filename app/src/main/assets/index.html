@@ -8955,6 +8955,15 @@ const ONLINE=(()=>{
     return r};
   // l'hôte prévient les autres des écrans de Siège / Brèche
   const _sfc=showFortCard,_bv=beginVolley,_sh=showHand;
+  // bandeau « joueur suivant » des jeux en duel : l'hôte l'envoie, les invités l'affichent puis démarrent le tour avec le même tirage
+  const _db=duelBand,_bdt=beginDuelTurn;let bandSeed=null,bandT=null;
+  duelBand=function(){const r=_db.apply(this,arguments);if(App.online&&!App.online.guest&&ingame&&App.mod&&App.mod.snapGet){bandSeed=(Math.random()*2147483647)|0;
+      let m=null,ext=null;try{m=ser(App.mod.snapGet());ext=App.mod.extGet?App.mod.extGet():null}catch(e){}bcast({t:'ui',ui:'band',m,ext,cur:App.S.cur,seed:bandSeed,g:App.S.game})}return r};
+  beginDuelTurn=function(){if(App.online&&bandSeed!=null){const sd=bandSeed;bandSeed=null;return withSeed(sd,()=>_bdt.apply(this,arguments))}return _bdt.apply(this,arguments)};
+  function guestBand(m){if(!App.mod||!App.S||(m.g&&App.S.game!==m.g))return;clearTimeout(bandT);
+    try{if(m.m)App.mod.snapSet(deser(m.m,App.mod.snapGet()));if(m.ext&&App.mod.extSet)App.mod.extSet(m.ext)}catch(e){}
+    App.S.cur=m.cur;first=0;try{duelBand();SFX.turnDown()}catch(e){console.error(e)}App.screen='hand';
+    bandT=setTimeout(()=>{if(!ingame||App.screen!=='hand')return;try{SFX.turnUp()}catch(e){}bandSeed=m.seed;try{beginDuelTurn()}catch(e){console.error(e)}replayAt=Date.now()},1350)}
   showFortCard=function(){const r=_sfc.apply(this,arguments);if(App.online&&!App.online.guest&&ingame){fortTick(true);bcast({t:'ui',ui:'card',S:plainS()})}return r};
   beginVolley=function(){const r=_bv.apply(this,arguments);if(App.online&&!App.online.guest&&ingame){fortTick(true);bcast({t:'ui',ui:'vol',S:plainS()})}return r};
   showHand=function(){const r=_sh.apply(this,arguments);if(App.online&&!App.online.guest&&ingame){fortTick(true);bcast({t:'ui',ui:'hand',S:plainS()})}return r};
@@ -9026,7 +9035,7 @@ const ONLINE=(()=>{
   [SIEGE,BRECHE].forEach(M0=>{const st=M0.step;M0.step=function(){if(MIR.on){
       for(const f of (MIR.world?MIR.world.bodies:[])){if(!f.tg)continue;f.position.x+=(f.tg[0]-f.position.x)*.35;f.position.y+=(f.tg[1]-f.position.y)*.35;let da=f.tg[2]-f.angle;f.angle+=da*.35;verts(f)}return}
     return st.apply(this,arguments)}});
-  function guestUI(m){setS(m.S);const S=App.S;
+  function guestUI(m){if(m.ui==='band')return guestBand(m);setS(m.S);const S=App.S;
     if(m.ui==='card'){try{showFortCard()}catch(e){console.error(e)}const acts=el('fActs');const mine=S.players[S.cur]&&S.players[S.cur].dev===DEV;
       if(acts){acts.innerHTML='';if(mine)addBtn(acts,S.f===0&&S.lastFort==null?'Commencer':'Lancer le fort',()=>toHost({t:'d',h:{btn:true}}),'pri');else{const sp=document.createElement('span');sp.className='kv';sp.textContent='En attente de '+S.players[S.cur].name;acts.appendChild(sp)}}
       App.fortDefault=()=>{if(mine)toHost({t:'d',h:{btn:true}})};App.screen='fort'}
