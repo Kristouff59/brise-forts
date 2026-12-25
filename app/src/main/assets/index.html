@@ -8953,11 +8953,13 @@ const ONLINE=(()=>{
     const r=withSeed(seed,()=>_dart(h));
     bcast({t:'dart',h:{n:h.n,m:h.m,ring:h.ring,btn:h.btn,miss:h.miss},seed,pre,ext,cur,vd,scr,g:App.S.game});lastSent='';return r};
   const _final=duelFinal;
-  duelFinal=function(){const O=App.online;if(App.P&&O)return _final.apply(this,arguments);if(O&&!O.guest&&App.mod&&App.mod.snapGet){try{bcast({t:'final',m:ser(App.mod.snapGet()),cur:App.S.cur,vd:App.vd})}catch(e){}}
+  duelFinal=function(){const O=App.online;if(App.P&&O){const r=_final.apply(this,arguments);if(O.guest)guestLock();return r}if(O&&!O.guest&&App.mod&&App.mod.snapGet){try{bcast({t:'final',m:ser(App.mod.snapGet()),cur:App.S.cur,vd:App.vd})}catch(e){}}
     const r=_final.apply(this,arguments);
     if(O){ingame=false;clearInterval(tick);if(pause)endPause();
-      const acts=el('rActs');if(acts){acts.innerHTML='';addBtn(acts,'Salon',()=>backToLobby(true),O.guest?'pri':'ghost');if(!O.guest)addBtn(acts,'Rejouer',()=>{hideScene('mFinal');startHost()},'pri')}}
+      const acts=el('rActs');if(acts){acts.innerHTML='';addBtn(acts,'Salon',()=>backToLobby(true),O.guest?'pri':'ghost');if(!O.guest)addBtn(acts,'Rejouer',()=>{hideScene('mFinal');startHost()},'pri')}if(O.guest)App.resultDefault=null}
     return r};
+  // seul l'hôte lance ou relance une partie : chez les autres, pas de bouton Jouer / Rejouer
+  function guestLock(){App.resultDefault=null;const acts=el('rActs');if(acts&&ingame){acts.innerHTML='';const sp=document.createElement('span');sp.className='kv';sp.textContent='La suite arrive…';acts.appendChild(sp)}}
   const _fin=finalScreen;
   finalScreen=function(){const O=App.online;if(App.P&&O){if(!O.guest)fortTick(true);return _fin.apply(this,arguments)}if(O&&!O.guest&&ingame){fortTick(true);bcast({t:'ui',ui:'final',S:plainS()})}
     const r=_fin.apply(this,arguments);
@@ -9063,8 +9065,8 @@ const ONLINE=(()=>{
   const _pm=partyMini,_ps=partyShow;
   function mfData(){return {c:el('rBand').style.getPropertyValue('--c'),f:el('rFor').textContent,l:el('rLine').textContent,ti:el('rTitle').textContent,s:el('rSub').innerHTML,r:el('rRank').innerHTML}}
   function auto(ms){if(!App.online||App.online.guest)return;const f=App.resultDefault;setTimeout(()=>{if(ingame&&App.screen==='final'&&App.resultDefault===f&&f)f()},ms)}
-  partyMini=function(){const r=_pm.apply(this,arguments);if(App.online&&role==='host'&&ingame&&App.screen==='final'){bcast({t:'mf',d:mfData(),P:ser(App.P),snd:'sign'});auto(4000)}return r};
-  partyShow=function(g,gain){const r=_ps.apply(this,arguments);if(App.online&&role==='host'&&ingame){const P=App.P,last=Math.max(...P.stars)>=P.goal;
+  partyMini=function(){const r=_pm.apply(this,arguments);if(App.online&&App.online.guest&&ingame)guestLock();if(App.online&&role==='host'&&ingame&&App.screen==='final'){bcast({t:'mf',d:mfData(),P:ser(App.P),snd:'sign'});auto(4000)}return r};
+  partyShow=function(g,gain){const r=_ps.apply(this,arguments);if(App.online&&App.online.guest&&ingame)guestLock();if(App.online&&role==='host'&&ingame){const P=App.P,last=Math.max(...P.stars)>=P.goal;
       bcast({t:'mf',d:mfData(),P:ser(App.P),snd:last?'win':'sign',last});
       if(last){ingame=false;clearInterval(tick);const acts=el('rActs');acts.innerHTML='';addBtn(acts,'Salon',()=>backToLobby(true),'ghost');addBtn(acts,'Rejouer',()=>{hideScene('mFinal');App.P=null;startHost()},'pri');App.resultDefault=null}
       else auto(4500)}return r};
