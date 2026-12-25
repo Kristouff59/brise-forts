@@ -8003,6 +8003,8 @@ const CLASSIC=(()=>{
         X.font=IF(700,h*.22);X.fillStyle='rgba(255,255,255,.6)';X.fillText(is01?(d.bust?'BUST':d.ok?'+'+d.pts:'×'):(d.mk&&CN.includes(d.h.n)?'●'.repeat(Math.min(3,d.mk))+(d.pts?'  +'+d.pts:''):'×'),0,h*.3);
         if(d.bust){X.strokeStyle='#ff2d3d';X.lineWidth=4;X.beginPath();X.moveTo(-sw/2+10,h/2-10);X.lineTo(sw/2-10,-h/2+10);X.stroke()}X.restore()}}
     // écran partagé (en ligne) : n cases, 1 rangée jusqu'à 3 joueurs, 2 rangées au-delà ; caméra du joueur en fond
+    function camRect(X,v,x,y,w,h){if(!(v&&v.readyState>=2&&v.videoWidth>16))return;const vr=v.videoWidth/v.videoHeight,tr=w/h;let sw=v.videoWidth,sh=v.videoHeight,sx=0,sy=0;if(vr>tr){sw=sh*tr;sx=(v.videoWidth-sw)/2}else{sh=sw/tr;sy=(v.videoHeight-sh)/2}
+      try{X.drawImage(v,sx,sy,sw,sh,x,y,w,h)}catch(e){}X.fillStyle='rgba(0,0,0,.55)';X.fillRect(x,y,w,h)}
     function splitTiles(X,W,H,vids){const n=M_.n,rows=n<=3?1:2,cols=Math.ceil(n/rows),g=3;
       X.fillStyle='#000';X.fillRect(0,0,W,H);
       for(let i=0;i<n;i++){const r=Math.floor(i/cols),inRow=r<rows-1?cols:n-cols*(rows-1),c=i-r*cols,tw=(W-g*(inRow-1))/inRow,th=(H-g*(rows-1))/rows,x=c*(tw+g),y=r*(th+g);
@@ -8032,7 +8034,12 @@ const CLASSIC=(()=>{
       X.font=IF(800,22);const tw=X.measureText(ttl).width+48;pnl(X,W/2-tw/2,16,tw,44,22,'rgba(255,255,255,.06)','rgba(255,255,255,.14)',1.5);X.fillStyle='#e6e9f2';X.textAlign='center';X.fillText(ttl,W/2,39);
       const p=P(),pl=M_.players[M_.cur],col=pl.color;
       const SPL=typeof window.CLS_SPLIT==='function'?window.CLS_SPLIT():null;// en ligne : écran partagé, une case par joueur avec sa caméra
-      if(SPL){splitTiles(X,W,H,SPL);X.font=IF(800,22);pnl(X,W/2-tw/2,16,tw,44,22,'rgba(10,14,30,.85)','rgba(255,255,255,.14)',1.5);X.fillStyle='#e6e9f2';X.textAlign='center';X.fillText(ttl,W/2,39)}else{
+      if(SPL&&!is01){// Cricket : un seul tableau des scores, la caméra de chaque joueur en fond de sa colonne
+        const L2=Object.assign({},L,{bx:W-10+L.br*1.35}),tx=40,twd=W-80-rsv(L2),lc=Math.min(130,twd*.16),cw=(twd-lc)/M_.n;X.fillStyle='#05070f';X.fillRect(0,0,W,H);
+        M_.players.forEach((q,i)=>{const x=tx+lc+i*cw;camRect(X,SPL[i],x+2,0,cw-4,H)});
+        guiCricket(X,W,H-62,L2,p,pl,col);dartSlots(X,W/2-180,H-56,360,46);
+        X.font=IF(800,22);pnl(X,W/2-tw/2,16,tw,44,22,'rgba(10,14,30,.85)','rgba(255,255,255,.14)',1.5);X.fillStyle='#e6e9f2';X.textAlign='center';X.fillText(ttl,W/2,39)}
+      else if(SPL){splitTiles(X,W,H,SPL);X.font=IF(800,22);pnl(X,W/2-tw/2,16,tw,44,22,'rgba(10,14,30,.85)','rgba(255,255,255,.14)',1.5);X.fillStyle='#e6e9f2';X.textAlign='center';X.fillText(ttl,W/2,39)}else{
       drawBoard(X,L);
       try{drawBotLayer(X,L)}catch(e){}
       // volée
