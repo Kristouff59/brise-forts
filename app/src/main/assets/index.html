@@ -491,7 +491,7 @@ body.tabs #plBack{display:none}
 .camsub{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 0;margin-top:12px;border-top:1px solid rgba(255,255,255,.08)}
 .camsub .lbl{margin:0}
 
-.ico.olav{display:none}body.olav .ico.olav{display:inline-flex}
+.ico.olav{display:none}body.olav .ico.olav{display:inline-grid}
 .ico.olav .x{display:none}.ico.olav.off .x{display:inline;stroke-width:2.6}.ico.olav.off{border-style:dashed;opacity:.8}
 #settings.ovl{display:block;z-index:20}
 #setBack{display:none}#settings.ovl #setBack{display:inline-flex;position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:25;box-shadow:0 6px 20px rgba(0,0,0,.6)}
@@ -9192,7 +9192,11 @@ const ONLINE=(()=>{
     const a=AV.micT||silAudio();if(AV.micT)AV.micT.enabled=AV.mic;
     AV.stream=new MediaStream([a,dumVideo()].filter(Boolean));AV.ready=true;AV.busy=false;if(AV.want)await camSet(true);avFlags();avSync();avUI();clearInterval(AV.iv);AV.iv=setInterval(()=>{avCur();avWatch()},400)}
   // appel resté sans image ni son (autorisation tardive, réseau) : on raccroche et on rappelle
-  function avWatch(){const now=Date.now();AV.calls.forEach((c,dev)=>{let st='';try{st=c.peerConnection&&c.peerConnection.iceConnectionState}catch(e){}
+  const NOPOST='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  // Android peut laisser une vidéo en pause (icône lecture) : on relance la lecture, au besoin au premier toucher
+  function kick(){AV.els.forEach(w=>{const v=w.querySelector('video');if(v&&v.srcObject&&v.paused){const p=v.play();if(p&&p.catch)p.catch(()=>{v.muted=true;v.play().catch(()=>{});AV.needTap=true})}});if(AV.meV&&AV.meV.paused&&AV.meV.srcObject)AV.meV.play().catch(()=>{})}
+  document.addEventListener('pointerdown',()=>{if(!AV.ready)return;AV.els.forEach(w=>{const v=w.querySelector('video');if(v&&v.muted&&AV.needTap){v.muted=false;v.play().catch(()=>{})}});AV.needTap=false;kick()},true);
+  function avWatch(){kick();const now=Date.now();AV.calls.forEach((c,dev)=>{let st='';try{st=c.peerConnection&&c.peerConnection.iceConnectionState}catch(e){}
       if(st==='disconnected'){if(!c.__dc)c.__dc=now}else c.__dc=0;
       // caméra annoncée allumée mais aucune image reçue depuis 10 s : on rappelle aussi
       const d=devOf(dev),w=AV.els.get(dev),v=w&&w.querySelector('video');if(d&&d.cam&&c.__got&&v&&!v.videoWidth){if(!c.__nv)c.__nv=now}else c.__nv=0;
@@ -9257,9 +9261,9 @@ const ONLINE=(()=>{
     AV.paintCam=paint;paint()}
   function micToggle(){AV.mic=!AV.mic;store.set('ol_mic',AV.mic);if(AV.micT)AV.micT.enabled=AV.mic;else if(AV.mic)App.toast('','Micro indisponible');avFlags();avUI()}
   function avFlags(){const mir=camCfg().mir;if(role==='host'&&room){const d=devOf(DEV);if(d){d.cam=AV.cam;d.mic=AV.mic&&!!AV.micT;d.mir=mir}bcastRoom()}else if(role==='guest')toHost({t:'av',cam:AV.cam,mic:AV.mic&&!!AV.micT,mir})}
-  function avShow(dev,st){let w=AV.els.get(dev);if(!w){w=document.createElement('div');w.className='avt';w.innerHTML='<video autoplay playsinline></video><span></span>';AV.els.set(dev,w);avBox().appendChild(w)}
+  function avShow(dev,st){let w=AV.els.get(dev);if(!w){w=document.createElement('div');w.className='avt';w.innerHTML='<video autoplay playsinline poster="'+NOPOST+'"></video><span></span>';AV.els.set(dev,w);avBox().appendChild(w)}
     const v=w.querySelector('video');if(v.srcObject!==st){v.srcObject=st;try{v.play().catch(()=>{})}catch(e){}}avUI()}
-  function meTile(){if(!el('olAV'))return null;let w=el('avMe');if(!w){w=document.createElement('div');w.id='avMe';w.className='avt nocam';w.innerHTML='<video autoplay playsinline muted></video><span></span>';avBox().appendChild(w);tileDrag(w)}return w}
+  function meTile(){if(!el('olAV'))return null;let w=el('avMe');if(!w){w=document.createElement('div');w.id='avMe';w.className='avt nocam';w.innerHTML='<video autoplay playsinline muted poster="'+NOPOST+'"></video><span></span>';avBox().appendChild(w);tileDrag(w)}return w}
   function avDrop(dev){const w=AV.els.get(dev);if(w){w.remove();AV.els.delete(dev)}}
   function avBox(){let b=el('olAV');if(!b){b=document.createElement('div');b.id='olAV';b.innerHTML='<div class="avlist"></div>';document.body.appendChild(b);
       el('hMic').onclick=micToggle;el('hCam').onclick=()=>camPref(!AV.cam)}
