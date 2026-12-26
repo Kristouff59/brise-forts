@@ -8005,7 +8005,7 @@ const CLASSIC=(()=>{
     // écran partagé (en ligne) : n cases, 1 rangée jusqu'à 3 joueurs, 2 rangées au-delà ; caméra du joueur en fond
     function camRect(X,v,x,y,w,h){if(!(v&&v.readyState>=2&&v.videoWidth>16))return;const vr=v.videoWidth/v.videoHeight,tr=w/h;let sw=v.videoWidth,sh=v.videoHeight,sx=0,sy=0;if(vr>tr){sw=sh*tr;sx=(v.videoWidth-sw)/2}else{sh=sw/tr;sy=(v.videoHeight-sh)/2}
       try{X.drawImage(v,sx,sy,sw,sh,x,y,w,h)}catch(e){}X.fillStyle='rgba(0,0,0,.55)';X.fillRect(x,y,w,h)}
-    function splitTiles(X,W,H,vids){const n=M_.n,rows=n<=3?1:2,cols=Math.ceil(n/rows),g=3;
+    function splitTiles(X,W,H,vids,bgOnly){const n=M_.n,rows=n<=3?1:2,cols=Math.ceil(n/rows),g=3;
       X.fillStyle='#000';X.fillRect(0,0,W,H);
       for(let i=0;i<n;i++){const r=Math.floor(i/cols),inRow=r<rows-1?cols:n-cols*(rows-1),c=i-r*cols,tw=(W-g*(inRow-1))/inRow,th=(H-g*(rows-1))/rows,x=c*(tw+g),y=r*(th+g);
         const q=M_.players[i],ps=M_.ps[i],v=vids[i],act=i===M_.cur&&M_.phase!=='done',sm=rows>1;
@@ -8013,6 +8013,8 @@ const CLASSIC=(()=>{
         if(v&&v.readyState>=2&&v.videoWidth>16){const vr=v.videoWidth/v.videoHeight,tr=tw/th;let sw=v.videoWidth,sh=v.videoHeight,sx=0,sy=0;if(vr>tr){sw=sh*tr;sx=(v.videoWidth-sw)/2}else{sh=sw/tr;sy=(v.videoHeight-sh)/2}
           try{X.drawImage(v,sx,sy,sw,sh,x,y,tw,th)}catch(e){}X.fillStyle='rgba(0,0,0,.45)';X.fillRect(x,y,tw,th)}
         else{const gr=X.createLinearGradient(x,y,x+tw,y+th);gr.addColorStop(0,'#1a2140');gr.addColorStop(1,'#0b0e1a');X.fillStyle=gr;X.fillRect(x,y,tw,th)}
+        if(bgOnly){X.font=IF(800,15);X.textAlign='left';X.textBaseline='bottom';X.lineWidth=4;X.strokeStyle='rgba(0,0,0,.8)';X.strokeText(q.name,x+10,y+th-8);X.fillStyle=q.color;X.fillText(q.name,x+10,y+th-8);
+          if(act){X.lineWidth=5;X.strokeStyle=q.color;X.strokeRect(x+2.5,y+2.5,tw-5,th-5)}X.restore();continue}
         const cx=x+tw/2,base=y+th*(sm?.5:.42);X.textAlign='center';X.textBaseline='middle';X.lineJoin='round';
         const txt=(t,font,yy,fill,lw)=>{X.font=font;X.lineWidth=lw;X.strokeStyle='rgba(0,0,0,.75)';X.strokeText(t,cx,yy);X.fillStyle=fill;X.fillText(t,cx,yy)};
         const ns=fitF(X,q.name,tw-30,f=>IF(800,f),sm?21:24);txt(q.name,IF(800,ns),base-(sm?52:84),q.color,5);
@@ -8034,11 +8036,12 @@ const CLASSIC=(()=>{
       X.font=IF(800,22);const tw=X.measureText(ttl).width+48;pnl(X,W/2-tw/2,16,tw,44,22,'rgba(255,255,255,.06)','rgba(255,255,255,.14)',1.5);X.fillStyle='#e6e9f2';X.textAlign='center';X.fillText(ttl,W/2,39);
       const p=P(),pl=M_.players[M_.cur],col=pl.color;
       const SPL=typeof window.CLS_SPLIT==='function'?window.CLS_SPLIT():null;// en ligne : écran partagé, une case par joueur avec sa caméra
-      if(SPL&&!is01){// Cricket : un seul tableau des scores, la caméra de chaque joueur en fond de sa colonne
-        const L2=Object.assign({},L,{bx:W-10+L.br*1.35}),tx=40,twd=W-80-rsv(L2),lc=Math.min(130,twd*.16),cw=(twd-lc)/M_.n;X.fillStyle='#05070f';X.fillRect(0,0,W,H);
-        M_.players.forEach((q,i)=>{const x=tx+lc+i*cw;camRect(X,SPL[i],x+2,0,cw-4,H)});
-        guiCricket(X,W,H-62,L2,p,pl,col);dartSlots(X,W/2-180,H-56,360,46);
-        X.font=IF(800,22);pnl(X,W/2-tw/2,16,tw,44,22,'rgba(10,14,30,.85)','rgba(255,255,255,.14)',1.5);X.fillStyle='#e6e9f2';X.textAlign='center';X.fillText(ttl,W/2,39)}
+      if(SPL&&!is01){// Cricket : caméras de tous les joueurs en fond, tableau des scores au centre
+        splitTiles(X,W,H,SPL,true);
+        const twd=Math.min(W*.66,620),ox=(W-twd)/2-40,L2=Object.assign({},L,{bx:twd+L.br*1.35+70});
+        pnl(X,ox+28,66,twd+24,H-66-66,18,'rgba(6,8,18,.8)','rgba(255,255,255,.16)',1.5);
+        X.save();X.translate(ox,0);guiCricket(X,W,H-62,L2,p,pl,col);X.restore();dartSlots(X,W/2-170,H-58,340,46);
+        X.font=IF(800,22);pnl(X,W/2-tw/2,12,tw,44,22,'rgba(10,14,30,.85)','rgba(255,255,255,.14)',1.5);X.fillStyle='#e6e9f2';X.textAlign='center';X.fillText(ttl,W/2,35)}
       else if(SPL){splitTiles(X,W,H,SPL);X.font=IF(800,22);pnl(X,W/2-tw/2,16,tw,44,22,'rgba(10,14,30,.85)','rgba(255,255,255,.14)',1.5);X.fillStyle='#e6e9f2';X.textAlign='center';X.fillText(ttl,W/2,39)}else{
       drawBoard(X,L);
       try{drawBotLayer(X,L)}catch(e){}
