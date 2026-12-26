@@ -473,8 +473,8 @@ body.tabs #plBack{display:none}
 #olAV .avt{position:relative;width:184px;height:138px;border-radius:10px;overflow:hidden;border:2px solid var(--c,#fff);background:#000;pointer-events:auto}
 #olAV .avt video{width:100%;height:100%;object-fit:cover;display:block}
 #olAV .avt span{position:absolute;left:0;right:0;bottom:0;padding:1px 5px;font:700 13px system-ui;color:#fff;background:rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#olAV .avt.nocam{position:absolute;width:1px;height:1px;opacity:0;border:0;pointer-events:none}
-#olAV .avt.me.nocam{display:none}
+#olAV .avt.nocam{position:fixed;left:0;top:0;width:160px;height:120px;opacity:.01;border:0;pointer-events:none;z-index:-1}
+
 #olAV.hid .avlist,#olAV.hid .avt.me{display:none}
 #olSpec{position:fixed;top:12px;right:104px;z-index:56;display:none;padding:4px 14px;border-radius:14px;border:2px dashed #fff;background:rgba(10,14,30,.85);color:#fff;font:800 15px system-ui;pointer-events:none;letter-spacing:.5px}
 #olSpec.on{display:block}
@@ -9170,11 +9170,17 @@ const ONLINE=(()=>{
   function dumVideo(){if(AV.dumV&&AV.dumV.readyState==='live')return AV.dumV;const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,16,16);
     const st=c.captureStream(2);AV.dumV=st.getVideoTracks()[0];AV._ci=setInterval(()=>{x.fillStyle=x.fillStyle==='#000000'?'#010101':'#000';x.fillRect(0,0,16,16)},500);return AV.dumV}
   function silAudio(){if(AV.silA&&AV.silA.readyState==='live')return AV.silA;try{const ac=new (window.AudioContext||window.webkitAudioContext)(),d=ac.createMediaStreamDestination();AV.silA=d.stream.getAudioTracks()[0]}catch(e){AV.silA=null}return AV.silA}
-  async function avStart(){if(AV.ready||AV.busy)return;AV.busy=true;
+  function avStart(){if(AV.ready)return Promise.resolve();if(AV.startP)return AV.startP;AV.startP=avStart0().finally(()=>{AV.startP=null});return AV.startP}
+  async function avStart0(){AV.busy=true;
     try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});AV.micT=st.getAudioTracks()[0]}catch(e){AV.micT=null}
     if(!role){AV.busy=false;try{AV.micT&&AV.micT.stop()}catch(e){}AV.micT=null;return}
     const a=AV.micT||silAudio();if(AV.micT)AV.micT.enabled=AV.mic;
-    AV.stream=new MediaStream([a,dumVideo()].filter(Boolean));AV.ready=true;AV.busy=false;if(AV.want)await camSet(true);avFlags();avSync();avUI();clearInterval(AV.iv);AV.iv=setInterval(avCur,400)}
+    AV.stream=new MediaStream([a,dumVideo()].filter(Boolean));AV.ready=true;AV.busy=false;if(AV.want)await camSet(true);avFlags();avSync();avUI();clearInterval(AV.iv);AV.iv=setInterval(()=>{avCur();avWatch()},400)}
+  // appel resté sans image ni son (autorisation tardive, réseau) : on raccroche et on rappelle
+  function avWatch(){const now=Date.now();AV.calls.forEach((c,dev)=>{let st='';try{st=c.peerConnection&&c.peerConnection.iceConnectionState}catch(e){}
+      if(st==='disconnected'){if(!c.__dc)c.__dc=now}else c.__dc=0;
+      const dead=(!c.__got&&now-c.__t>12000)||st==='failed'||(c.__dc&&now-c.__dc>8000);
+      if(dead){AV.calls.delete(dev);avDrop(dev);try{c.close()}catch(e){}if(DEV<dev)setTimeout(avSync,500)}})}
   function avStop(){AV.calls.forEach(c=>{try{c.close()}catch(e){}});AV.calls.clear();AV.els.forEach(e=>e.remove());AV.els.clear();
     clearInterval(AV.iv);[AV.micT,AV.camT].forEach(t=>{try{t&&t.stop()}catch(e){}});AV.micT=AV.camT=null;AV.stream=null;AV.ready=false;AV.cam=false;avUI()}
   function devOf(dev){return room&&room.devs.find(d=>d.dev===dev)}
@@ -9183,8 +9189,8 @@ const ONLINE=(()=>{
     AV.calls.forEach((c,dev)=>{const d=devOf(dev);if(!want.has(dev)||(d&&c.peer!==d.pid)){try{c.close()}catch(e){}AV.calls.delete(dev);avDrop(dev)}});
     want.forEach(dev=>{if(AV.calls.has(dev)||DEV>dev)return;const d=devOf(dev);try{const c=peer.call(d.pid,AV.stream,{metadata:{dev:DEV}});if(c)hook(c,dev)}catch(e){}});
     avUI()}
-  function hook(c,dev){const old=AV.calls.get(dev);if(old&&old!==c){try{old.close()}catch(e){}}AV.calls.set(dev,c);
-    c.on('stream',st=>avShow(dev,st));const gone=()=>{if(AV.calls.get(dev)===c){AV.calls.delete(dev);avDrop(dev);setTimeout(avSync,1500)}};c.on('close',gone);c.on('error',gone)}
+  function hook(c,dev){const old=AV.calls.get(dev);if(old&&old!==c){try{old.close()}catch(e){}}AV.calls.set(dev,c);c.__t=Date.now();
+    c.on('stream',st=>{c.__got=true;avShow(dev,st)});const gone=()=>{if(AV.calls.get(dev)===c){AV.calls.delete(dev);avDrop(dev);setTimeout(avSync,1500)}};c.on('close',gone);c.on('error',gone)}
   function avIncoming(c){const dev=c.metadata&&c.metadata.dev;if(!dev||!role){try{c.close()}catch(e){}return}
     const go=()=>{if(!AV.stream){try{c.close()}catch(e){}return}c.answer(AV.stream);hook(c,dev)};if(AV.ready)go();else{avStart().then(go)}}
   function setTrack(kind,t){if(!AV.stream)return;AV.stream.getTracks().filter(x=>x.kind===kind).forEach(x=>AV.stream.removeTrack(x));if(t)AV.stream.addTrack(t);
@@ -9223,6 +9229,7 @@ const ONLINE=(()=>{
   function avFlags(){const mir=camCfg().mir;if(role==='host'&&room){const d=devOf(DEV);if(d){d.cam=AV.cam;d.mic=AV.mic&&!!AV.micT;d.mir=mir}bcastRoom()}else if(role==='guest')toHost({t:'av',cam:AV.cam,mic:AV.mic&&!!AV.micT,mir})}
   function avShow(dev,st){let w=AV.els.get(dev);if(!w){w=document.createElement('div');w.className='avt';w.innerHTML='<video autoplay playsinline></video><span></span>';AV.els.set(dev,w);avBox().appendChild(w)}
     const v=w.querySelector('video');if(v.srcObject!==st){v.srcObject=st;try{v.play().catch(()=>{})}catch(e){}}avUI()}
+  function meTile(){if(!el('olAV'))return null;let w=el('avMe');if(!w){w=document.createElement('div');w.id='avMe';w.className='avt nocam';w.innerHTML='<video autoplay playsinline muted></video><span></span>';avBox().appendChild(w)}return w}
   function avDrop(dev){const w=AV.els.get(dev);if(w){w.remove();AV.els.delete(dev)}}
   function avBox(){let b=el('olAV');if(!b){b=document.createElement('div');b.id='olAV';b.innerHTML='<div class="avbar"><button id="avMic"></button></div><div class="avlist"></div>';document.body.appendChild(b);
       el('avMic').onclick=micToggle}
@@ -9238,7 +9245,8 @@ b.classList.toggle('lob',!ingame);
       if(!v.srcObject||v.srcObject.getVideoTracks()[0]!==AV.camT){v.srcObject=new MediaStream([AV.camT]);v.play().catch(()=>{})}v.__mir=camCfg().mir;return v}
     const d=devOf(p.dev),w=AV.els.get(p.dev),v=d&&d.cam&&w?w.querySelector('video'):null;if(v)v.__mir=!!d.mir;return v})};
   function avCur(){let cur=null;try{if(ingame&&App.S&&App.S.players&&App.S.players[App.S.cur]){cur=App.S.players[App.S.cur].dev;const nm=App.S.players[App.S.cur].name;AV.curName=nm}}catch(e){}
-    const spl=splitOn();AV.els.forEach((w,dev)=>{const d=devOf(dev),show=!spl&&dev===cur&&dev!==DEV&&!!(d&&d.cam);w.classList.toggle('nocam',!show);w.classList.toggle('mir',!!(d&&d.mir));
+    const spl=splitOn();const meW=meTile();if(meW){const sh=!spl&&cur===DEV&&AV.cam&&!!AV.camT;meW.classList.toggle('nocam',!sh);meW.classList.toggle('mir',camCfg().mir);if(sh){const v=meW.querySelector('video');if(!v.srcObject||v.srcObject.getVideoTracks()[0]!==AV.camT){v.srcObject=new MediaStream([AV.camT]);v.play().catch(()=>{})}meW.querySelector('span').textContent=AV.curName||'';const c=App.S.players[App.S.cur].color;if(c)meW.style.setProperty('--c',c)}}
+    AV.els.forEach((w,dev)=>{const d=devOf(dev),show=!spl&&dev===cur&&dev!==DEV&&!!(d&&d.cam);w.classList.toggle('nocam',!show);w.classList.toggle('mir',!!(d&&d.mir));
       if(show){w.querySelector('span').textContent=AV.curName||'';const c=App.S.players[App.S.cur].color;if(c)w.style.setProperty('--c',c)}})}
   function specBadge(){let s=el('olSpec');const me=room&&devOf(DEV),on=!!(ingame&&me&&me.spec);if(!s){if(!on)return;s=document.createElement('div');s.id='olSpec';s.textContent='Spectateur';document.body.appendChild(s)}s.classList.toggle('on',on)}
 
