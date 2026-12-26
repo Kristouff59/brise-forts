@@ -9179,7 +9179,9 @@ const ONLINE=(()=>{
   // appel resté sans image ni son (autorisation tardive, réseau) : on raccroche et on rappelle
   function avWatch(){const now=Date.now();AV.calls.forEach((c,dev)=>{let st='';try{st=c.peerConnection&&c.peerConnection.iceConnectionState}catch(e){}
       if(st==='disconnected'){if(!c.__dc)c.__dc=now}else c.__dc=0;
-      const dead=(!c.__got&&now-c.__t>12000)||st==='failed'||(c.__dc&&now-c.__dc>8000);
+      // caméra annoncée allumée mais aucune image reçue depuis 10 s : on rappelle aussi
+      const d=devOf(dev),w=AV.els.get(dev),v=w&&w.querySelector('video');if(d&&d.cam&&c.__got&&v&&!v.videoWidth){if(!c.__nv)c.__nv=now}else c.__nv=0;
+      const dead=(!c.__got&&now-c.__t>12000)||st==='failed'||(c.__dc&&now-c.__dc>8000)||(c.__nv&&now-c.__nv>10000);
       if(dead){AV.calls.delete(dev);avDrop(dev);try{c.close()}catch(e){}if(DEV<dev)setTimeout(avSync,500)}})}
   function avStop(){AV.calls.forEach(c=>{try{c.close()}catch(e){}});AV.calls.clear();AV.els.forEach(e=>e.remove());AV.els.clear();
     clearInterval(AV.iv);[AV.micT,AV.camT].forEach(t=>{try{t&&t.stop()}catch(e){}});AV.micT=AV.camT=null;AV.stream=null;AV.ready=false;AV.cam=false;avUI()}
@@ -9244,10 +9246,12 @@ b.classList.toggle('lob',!ingame);
   window.CLS_SPLIT=function(){if(!splitOn())return null;return App.S.players.map(p=>{if(p.dev===DEV){if(!AV.cam||!AV.camT)return null;let v=AV.meV;if(!v){v=AV.meV=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true}
       if(!v.srcObject||v.srcObject.getVideoTracks()[0]!==AV.camT){v.srcObject=new MediaStream([AV.camT]);v.play().catch(()=>{})}v.__mir=camCfg().mir;return v}
     const d=devOf(p.dev),w=AV.els.get(p.dev),v=d&&d.cam&&w?w.querySelector('video'):null;if(v)v.__mir=!!d.mir;return v})};
-  function avCur(){let cur=null;try{if(ingame&&App.S&&App.S.players&&App.S.players[App.S.cur]){cur=App.S.players[App.S.cur].dev;const nm=App.S.players[App.S.cur].name;AV.curName=nm}}catch(e){}
-    const spl=splitOn();const meW=meTile();if(meW){const sh=!spl&&cur===DEV&&AV.cam&&!!AV.camT;meW.classList.toggle('nocam',!sh);meW.classList.toggle('mir',camCfg().mir);if(sh){const v=meW.querySelector('video');if(!v.srcObject||v.srcObject.getVideoTracks()[0]!==AV.camT){v.srcObject=new MediaStream([AV.camT]);v.play().catch(()=>{})}meW.querySelector('span').textContent=AV.curName||'';const c=App.S.players[App.S.cur].color;if(c)meW.style.setProperty('--c',c)}}
+  function avCur(){let cur=null;try{if(ingame&&App.S&&App.S.players&&App.S.players[App.S.cur]){const ps=App.S.players;let k=App.S.cur;
+      if(ps.length===2){const o=ps.findIndex(p=>p.dev!==DEV);if(o>=0)k=o}   // à deux : on voit toujours l'adversaire
+      cur=ps[k].dev;AV.curName=ps[k].name;AV.curCol=ps[k].color}}catch(e){}
+    const spl=splitOn();const meW=meTile();if(meW){const sh=!spl&&cur===DEV&&AV.cam&&!!AV.camT;meW.classList.toggle('nocam',!sh);meW.classList.toggle('mir',camCfg().mir);if(sh){const v=meW.querySelector('video');if(!v.srcObject||v.srcObject.getVideoTracks()[0]!==AV.camT){v.srcObject=new MediaStream([AV.camT]);v.play().catch(()=>{})}meW.querySelector('span').textContent=AV.curName||'';const c=AV.curCol;if(c)meW.style.setProperty('--c',c)}}
     AV.els.forEach((w,dev)=>{const d=devOf(dev),show=!spl&&dev===cur&&dev!==DEV&&!!(d&&d.cam);w.classList.toggle('nocam',!show);w.classList.toggle('mir',!!(d&&d.mir));
-      if(show){w.querySelector('span').textContent=AV.curName||'';const c=App.S.players[App.S.cur].color;if(c)w.style.setProperty('--c',c)}})}
+      if(show){w.querySelector('span').textContent=AV.curName||'';const c=AV.curCol;if(c)w.style.setProperty('--c',c)}})}
   function specBadge(){let s=el('olSpec');const me=room&&devOf(DEV),on=!!(ingame&&me&&me.spec);if(!s){if(!on)return;s=document.createElement('div');s.id='olSpec';s.textContent='Spectateur';document.body.appendChild(s)}s.classList.toggle('on',on)}
 
   /* ---------- quitter ---------- */
