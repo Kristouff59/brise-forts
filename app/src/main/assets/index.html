@@ -553,13 +553,22 @@ span.tbadge{display:inline-grid;place-items:center}
 .tghost{position:fixed;z-index:99;pointer-events:none;transform:rotate(-3deg) scale(1.06);box-shadow:0 8px 24px rgba(0,0,0,.6);outline:2px dashed #fff;--t:#fff}
 .tcard .tempty{opacity:.45;font-size:13px;padding:8px 2px}
 
-#wheelOv{position:fixed;inset:0;z-index:90;background:rgba(5,7,14,.85);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px}#wheelOv.on{display:flex}
-#wheelOv .odt{font:900 22px system-ui;letter-spacing:2px;text-transform:uppercase;color:#fff}
-#wheelOv .olist{position:relative;width:min(84vw,380px)}
-#wheelOv .orow{position:absolute;left:0;right:0;display:flex;align-items:center;gap:12px;padding:0 16px;border-radius:12px;background:#1b1f2a;border:2px solid rgba(255,255,255,.08);font:900 22px system-ui;color:#fff;transition:top .1s linear,transform .25s;white-space:nowrap;overflow:hidden}
-#wheelOv .orow .rdot{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
-#wheelOv .orow b{width:30px;height:30px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-size:17px;flex:none;opacity:0;transform:scale(.4);transition:all .25s}
-#wheelOv .orow.set{transition:top .45s cubic-bezier(.2,1.3,.4,1);border-color:var(--c)}#wheelOv .orow.set b{opacity:1;transform:none}
+#wheelOv{position:fixed;inset:0;z-index:90;background:radial-gradient(ellipse at 50% 40%,rgba(40,48,80,.92),rgba(5,7,14,.96) 70%);display:none;align-items:center;justify-content:center;opacity:1;transition:opacity .25s}#wheelOv.on{display:flex}#wheelOv.out{opacity:0}
+#wheelOv .odcard{width:min(88vw,420px);padding:18px 18px 22px;border-radius:22px;background:linear-gradient(160deg,#1d2233,#12151f);border:1px solid rgba(255,255,255,.1);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);animation:odIn .3s cubic-bezier(.2,1.3,.4,1)}
+@keyframes odIn{from{transform:scale(.85);opacity:0}}
+#wheelOv .odt{display:flex;align-items:center;justify-content:center;gap:10px;font:900 20px system-ui;letter-spacing:3px;text-transform:uppercase;color:#fff;margin-bottom:14px}
+#wheelOv .odt .dice{font-size:26px;display:inline-block;animation:dice .45s linear infinite}#wheelOv.done .odt .dice{animation:none}
+@keyframes dice{to{transform:rotate(360deg)}}
+#wheelOv .olist{position:relative}
+#wheelOv .orow{position:absolute;left:0;right:0;display:flex;align-items:center;gap:12px;padding:0 14px 0 8px;border-radius:14px;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.07);color:#fff;transition:top .1s linear,background .3s,border-color .3s,box-shadow .3s;white-space:nowrap;overflow:hidden}
+#wheelOv:not(.done) .orow{filter:blur(.4px)}
+#wheelOv .orow .onum{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.5);display:grid;place-items:center;font:900 18px system-ui;flex:none;transition:all .25s}
+#wheelOv .orow .oav{width:30px;height:30px;border-radius:50%;background:var(--c);color:#111;display:grid;place-items:center;font:900 15px system-ui;flex:none;box-shadow:0 0 0 3px rgba(0,0,0,.25)}
+#wheelOv .orow .onm{font:900 21px system-ui;overflow:hidden;text-overflow:ellipsis}
+#wheelOv.done .orow{transition:top .45s cubic-bezier(.2,1.3,.4,1),background .3s,border-color .3s,box-shadow .3s}
+#wheelOv .orow.set{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 26%,transparent),rgba(255,255,255,.03));border-color:var(--c);box-shadow:0 0 18px color-mix(in srgb,var(--c) 35%,transparent)}
+#wheelOv .orow.set .onum{background:#fff;color:#111;animation:pop .3s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3)}}
 .tl.tdice{border-color:#fff;color:#fff;font-size:17px}.tl.tdice.on{background:#fff}
 
 /* ===== thèmes par jeu : police, couleurs et matières propres à chaque univers ===== */
@@ -811,7 +820,7 @@ body.th-x01 .b-row,body.th-cricket .b-row{color:rgba(255,255,255,.78)}body.th-x0
     <div class="pcard c12 setrow"><div><h4 class="lbl">Langue</h4><div class="kv" id="setLangTxt">Langue de l’appareil</div></div><select id="setLang" class="btn sm" aria-label="Langue"></select></div>
     <div class="pcard c12 setrow"><div><h4 class="lbl">Application</h4><div class="kv" id="setVer">Darts Arcade</div></div><button class="btn sm" id="setLic">Mentions et licences</button></div>
   </div>
-<div class="appver"><span id="appVer">Version 3.25</span><b id="admBadge">Mode admin</b></div>
+<div class="appver"><span id="appVer">Version 3.26</span><b id="admBadge">Mode admin</b></div>
 </div></section>
 
 <nav id="tabbar">
@@ -8404,12 +8413,13 @@ function teamDrag(box,can,drop){if(box.__td)return;box.__td=1;let k=null,gh=null
 // tirage de l'ordre : les noms se mélangent vite sous les yeux, puis se rangent 1, 2, 3… dans l'ordre tiré
 // items [{name,color}] ; perm = indices des items dans l'ordre de jeu
 function orderDraw(items,perm,done){let w=$('wheelOv');if(!w){w=document.createElement('div');w.id='wheelOv';document.body.appendChild(w)}
-  const n=items.length,H=Math.min(58,Math.floor((window.innerHeight-120)/n));
-  w.innerHTML='<div class="odt">'+T('Ordre de jeu')+'</div><div class="olist" style="height:'+(n*H)+'px">'+items.map((it,i)=>'<div class="orow" style="--c:'+it.color+';height:'+(H-8)+'px;top:'+(i*H)+'px"><b></b><span class="rdot"></span>'+esc(it.name)+'</div>').join('')+'</div>';
+  const n=items.length,H=Math.min(64,Math.floor((window.innerHeight-130)/n)),ini=t=>(t.replace(/^Équipe |^Team |^Equipo |^Squadra |^Equipa /,'').trim()[0]||'?').toUpperCase();
+  w.innerHTML='<div class="odcard"><div class="odt"><span class="dice">🎲</span>'+T('Ordre de jeu')+'</div><div class="olist" style="height:'+(n*H)+'px">'+items.map((it,i)=>'<div class="orow" style="--c:'+it.color+';height:'+(H-10)+'px;top:'+(i*H)+'px"><b class="onum">?</b><span class="oav">'+esc(ini(it.name))+'</span><span class="onm">'+esc(it.name)+'</span></div>').join('')+'</div></div>';
   const rows=[...w.querySelectorAll('.orow')];w.classList.add('on');let k=0;
   const tk=setInterval(()=>{const pr=shuffleArr([...Array(n).keys()]);rows.forEach((r,i)=>r.style.top=(pr[i]*H)+'px');try{SFX.tick()}catch(e){}
-    if(++k>=9){clearInterval(tk);setTimeout(()=>{perm.forEach((it,pos)=>{const r=rows[it];r.style.top=(pos*H)+'px';r.querySelector('b').textContent=pos+1;r.classList.add('set');r.style.transitionDelay=''});try{SFX.win?SFX.win():SFX.tick()}catch(e){}},120)}},110);
-  setTimeout(()=>{w.classList.remove('on');done&&done()},n*0+3000)}
+    if(++k>=9){clearInterval(tk);w.classList.add('done');perm.forEach((it,pos)=>{const r=rows[it];r.style.top=(pos*H)+'px';setTimeout(()=>{r.querySelector('b').textContent=pos+1;r.classList.add('set');try{SFX.tick()}catch(e){}},200+pos*170)});
+      setTimeout(()=>{try{SFX.win?SFX.win():0}catch(e){}},260+n*170)}},105);
+  setTimeout(()=>{w.classList.add('out');setTimeout(()=>{w.classList.remove('on','out','done');done&&done()},250)},1500+n*170+900)}
 function T(s){try{return I18N.tr(s)}catch(e){return s}}
 function orderHtml(L,tms){return '<div class="ordl">'+L.map((p,i)=>'<div class="ordr" style="--c:'+p.color+'"><b>'+(i+1)+'</b><span>'+esc(p.name)+'</span>'+(p.team?'<button class="tbadge" data-team="'+esc(p.k)+'" style="--t:'+(TEAMC[p.team]||'#ccc')+'">'+p.team+'</button>':'')+'<button class="ico sm" data-mv="-1" data-k="'+esc(p.k)+'" aria-label="Monter"'+(i?'':' disabled')+'>↑</button><button class="ico sm" data-mv="1" data-k="'+esc(p.k)+'" aria-label="Descendre"'+(i<L.length-1?'':' disabled')+'>↓</button></div>').join('')+'<div class="row"><button class="btn sm" data-shuf="1">🔀 Aléatoire</button>'+(tms?'<button class="btn sm" data-tshuf="1">🔀 Équipes</button>':'')+'</div></div>'}
 function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
