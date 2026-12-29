@@ -22,17 +22,23 @@ jobs:
       - name: Compiler
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle :app:assembleRelease --no-daemon --stacktrace
+          gradle :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace
       - name: Renommer
-        run: cp app/build/outputs/apk/release/app-release.apk DartsArcade.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk DartsArcade.apk
+          cp app/build/outputs/bundle/release/app-release.aab DartsArcade-nonsigne.aab
       - uses: actions/upload-artifact@v4
         with:
           name: DartsArcade-apk
-          path: DartsArcade.apk
+          path: |
+            DartsArcade.apk
+            DartsArcade-nonsigne.aab
       - name: Publier l'APK (lien de téléchargement direct)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: Darts Arcade (dernière version)
           make_latest: true
-          files: DartsArcade.apk
+          files: |
+            DartsArcade.apk
+            DartsArcade-nonsigne.aab

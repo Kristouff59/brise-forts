@@ -7,11 +7,11 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.briseforts.app'
+        applicationId 'com.dartsarcade.app'
         minSdk 24
         targetSdk 36
-        versionCode 230
-        versionName "3.30"
+        versionCode 231
+        versionName "3.31"
     }
 
     signingConfigs {
