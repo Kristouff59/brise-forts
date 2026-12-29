@@ -828,7 +828,7 @@ body.th-x01 .b-row,body.th-cricket .b-row{color:rgba(255,255,255,.78)}body.th-x0
     <div class="pcard c12 setrow"><div><h4 class="lbl">Langue</h4><div class="kv" id="setLangTxt">Langue de l’appareil</div></div><select id="setLang" class="btn sm" aria-label="Langue"></select></div>
     <div class="pcard c12 setrow"><div><h4 class="lbl">Application</h4><div class="kv" id="setVer">Darts Arcade</div></div><button class="btn sm" id="setLic">Mentions et licences</button></div>
   </div>
-<div class="appver"><span id="appVer">Version 3.31</span><b id="admBadge">Mode admin</b></div>
+<div class="appver"><span id="appVer">Version 3.32</span><b id="admBadge">Mode admin</b></div>
 </div></section>
 
 <nav id="tabbar">
@@ -8517,7 +8517,7 @@ function resultRows(rows,showTotal){return rows.map((x,k)=>'<div class="rrow'+(k
   (x.st!=null?stars(x.st):'<span></span>')+'<span class="p">'+fmt(x.sc)+(showTotal?'<span class="t" style="display:block">total '+fmt(x.tot)+'</span>':'')+'</span></div>').join('')}
 
 /* écran unique entre deux forts : résultats du fort précédent + fort suivant */
-function showFortCard(){if(App.partyMini&&App.S&&App.S.f===0&&App.S.lastFort==null&&!App.S.pendingRetry){App.partyMini=false;return beginVolley()}
+function showFortCard(){if(App.S&&App.S.f===0&&App.S.lastFort==null&&!App.S.pendingRetry&&!(App.online&&App.online.guest)){App.partyMini=false;return beginVolley()}
   const S=App.S,multi=S.players.length>1,L=S.levels[S.f];App.screen='fort';App.shownAt=clock;LED.clear();
   if(S.lastFort!=null){const lf=S.lastFort;
     const rows=S.players.map((p,i)=>{const r=S.res[i][lf]||{score:0,stars:0};return{p,sc:r.score,st:r.stars,tot:totalOf(i)}}).sort((a,b)=>b.sc-a.sc);
@@ -9263,7 +9263,7 @@ const ONLINE=(()=>{
     try{if(m.m)App.mod.snapSet(deser(m.m,App.mod.snapGet()));if(m.ext&&App.mod.extSet)App.mod.extSet(m.ext)}catch(e){}
     App.S.cur=m.cur;first=0;try{duelBand();SFX.turnDown()}catch(e){console.error(e)}App.screen='hand';
     bandT=setTimeout(()=>{if(!ingame)return;if(App.screen!=='hand'){try{hideBand()}catch(e){}return}try{SFX.turnUp()}catch(e){}bandSeed=m.seed;try{beginDuelTurn()}catch(e){console.error(e)}replayAt=Date.now()},1350)}
-  showFortCard=function(){const r=_sfc.apply(this,arguments);if(App.online&&!App.online.guest&&ingame){fortTick(true);bcast({t:'ui',ui:'card',S:plainS()})}return r};
+  showFortCard=function(){const r=_sfc.apply(this,arguments);if(App.online&&!App.online.guest&&ingame&&App.screen==='fort'){fortTick(true);bcast({t:'ui',ui:'card',S:plainS()})}return r};
   beginVolley=function(){const r=_bv.apply(this,arguments);if(App.online&&!App.online.guest&&ingame){fortTick(true);bcast({t:'ui',ui:'vol',S:plainS()})}return r};
   showHand=function(){const r=_sh.apply(this,arguments);if(App.online&&!App.online.guest&&ingame){fortTick(true);bcast({t:'ui',ui:'hand',S:plainS()})}return r};
 
