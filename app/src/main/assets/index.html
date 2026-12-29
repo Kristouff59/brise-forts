@@ -516,7 +516,7 @@ body.tabs #plBack{display:none}
 
 /* lancer tactile réservé au mode admin */
 body:not(.admin) #tb,body:not(.admin) #hTb{display:none!important}
-.appver{display:flex;gap:12px;justify-content:center;align-items:center;margin:18px 0 8px;color:var(--mut);font-size:13px}#admBadge{display:none;padding:2px 10px;border-radius:10px;border:1.5px dashed currentColor;color:#ffb020}body.admin #admBadge{display:inline-block;cursor:pointer}
+.appver{display:flex;gap:12px;justify-content:center;align-items:center;margin:18px 0 8px;color:var(--mut);font-size:13px}#admBadge{display:none;padding:2px 10px;border-radius:10px;border:1.5px dashed currentColor;color:#ffb020}body.admin #admBadge{display:inline-block;cursor:pointer}#ledTest{display:none;padding:2px 10px;border-radius:10px;border:1.5px solid currentColor;color:#4da3ff}body.admin #ledTest{display:inline-block;cursor:pointer}
 .tbadge{min-width:34px;height:32px;border-radius:9px;border:2px solid var(--t);background:rgba(0,0,0,.3);color:var(--t);font:900 16px system-ui;margin-right:4px}
 .ordl .row{display:flex;gap:8px;flex-wrap:wrap}
 
@@ -828,7 +828,7 @@ body.th-x01 .b-row,body.th-cricket .b-row{color:rgba(255,255,255,.78)}body.th-x0
     <div class="pcard c12 setrow"><div><h4 class="lbl">Langue</h4><div class="kv" id="setLangTxt">Langue de l’appareil</div></div><select id="setLang" class="btn sm" aria-label="Langue"></select></div>
     <div class="pcard c12 setrow"><div><h4 class="lbl">Application</h4><div class="kv" id="setVer">Darts Arcade</div></div><button class="btn sm" id="setLic">Mentions et licences</button></div>
   </div>
-<div class="appver"><span id="appVer">Version 3.32</span><b id="admBadge">Mode admin</b></div>
+<div class="appver"><span id="appVer">Version 3.33</span><b id="admBadge">Mode admin</b><b id="ledTest" class="admonly">Test LED</b></div>
 </div></section>
 
 <nav id="tabbar">
@@ -2630,7 +2630,7 @@ const BESTIAIRE=(()=>{
   function scores(){return M_.ps.map(p=>p.dmg)}
   function results(){return M_.ps.map((p,i)=>({i,v:M_.kills,score:M_.kills*1000+p.dmg,main:M_.kills+' monstre'+(M_.kills>1?'s':'')+' vaincu'+(M_.kills>1?'s':''),sub:''})).sort((a,b)=>b.score-a.score)}
   function hud(){return {title:'Salle '+(M_.stage+1)+' · '+M_.mon.b.nom,text:'Équipe '+Math.ceil(M_.hp)+' / '+MAXHP+' PV',prog:M_.hp/MAXHP}}
-  function leds(){if(!M_||busy()||M_.dead)return [];if(M_.chest)return [M_.chest.n];const S=M_.mon.sec;return [S.atk,S.def,S.heal]}
+  function leds(){if(!M_||busy()||M_.dead)return [];if(M_.chest)return [M_.chest.n];const S=M_.mon.sec,C=window.DONJ_LED||{atk:1,def:3,heal:5};return [{n:S.atk,c:C.atk},{n:S.def,c:C.def},{n:S.heal,c:C.heal}]}
   /* ---------- dessin ---------- */
   // couloir de donjon en perspective (provisoire tant que les décors ne sont pas fournis)
   function corridor(X,x0,y0,w,h,z){const vx=800,vy=470,depth=7;X.fillStyle='#07060a';X.fillRect(x0,y0,w,h);
@@ -8672,6 +8672,8 @@ $('hTb').onclick=()=>{$('tb').classList.toggle('on');drawTB()};
   $('setTitle').addEventListener('click',()=>{const now=Date.now();n=now-t<600?n+1:1;t=now;if(n>=7){n=0;let v=!on();try{localStorage.setItem('bf_admin',v?'1':'0')}catch(e){}on();App.toast('',v?'Mode admin activé':'Mode admin désactivé')}});
   // toucher l'étiquette « Mode admin » le désactive
   $('admBadge').addEventListener('click',()=>{try{localStorage.setItem('bf_admin','0')}catch(e){}on();App.toast('','Mode admin désactivé')})})();
+// test des couleurs LED (admin) : le numéro N s'allume avec le code couleur N
+(()=>{let on=false;$('ledTest').addEventListener('click',()=>{on=!on;if(on){LED.numbers([1,2,3,4,5,6,7,8,9,10].map(n=>({n,c:n})));App.toast('','LED : le numéro N = code couleur N')}else{LED.clear();App.toast('','Test LED arrêté')}})})();
 
 /* --- HUD --- */
 let hudLast='';
