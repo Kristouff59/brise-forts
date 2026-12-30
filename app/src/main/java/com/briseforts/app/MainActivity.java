@@ -492,6 +492,23 @@ public class MainActivity extends Activity {
         }
         final int tok = ++connectToken;
         ui.postDelayed(() -> { if (tok == connectToken && !connected && gatt != null) { lastCode = -1; refreshCache(gatt); closeGatt(); onLinkFailed(false); } }, 25000);
+        // si la cible tarde à répondre : on lance une recherche Bluetooth comme le fait l'écran Bluetooth d'Android, ce qui débloque souvent la connexion
+        ui.postDelayed(() -> kickDiscovery(tok), 3000);
+        ui.postDelayed(() -> kickDiscovery(tok), 14000);
+    }
+
+    @SuppressLint("MissingPermission")
+    private void kickDiscovery(int tok) {
+        if (tok != connectToken || connected || adapter == null || !wantConnection) return;
+        try {
+            if (!adapter.isDiscovering()) adapter.startDiscovery();
+            ui.postDelayed(this::stopDiscovery, 9000);
+        } catch (Throwable ignored) { }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void stopDiscovery() {
+        try { if (adapter != null && adapter.isDiscovering()) adapter.cancelDiscovery(); } catch (Throwable ignored) { }
     }
 
     private void refreshCache(BluetoothGatt g) {
@@ -607,6 +624,7 @@ public class MainActivity extends Activity {
     private void markConnected() {
         if (connected) return;
         connected = true; failCount = 0; attempt = 0; lastCode = 0; connectToken++;
+        stopDiscovery();
         try { if (gatt != null) getSharedPreferences("ble", MODE_PRIVATE).edit().putString("addr", gatt.getDevice().getAddress()).apply(); } catch (Exception ignored) { }
         status("connected", "");
         pumpWrites();
