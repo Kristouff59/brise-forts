@@ -842,7 +842,7 @@ html body #nextPrompt i{width:clamp(16px,3.4vh,24px);height:clamp(16px,3.4vh,24p
     <div class="pcard c12 setrow"><div><h4 class="lbl">Langue</h4><div class="kv" id="setLangTxt">Langue de l’appareil</div></div><select id="setLang" class="btn sm" aria-label="Langue"></select></div>
     <div class="pcard c12 setrow"><div><h4 class="lbl">Application</h4><div class="kv" id="setVer">Darts Arcade</div></div><button class="btn sm" id="setLic">Mentions et licences</button></div>
   </div>
-<div class="appver"><span id="appVer">Version 3.37</span><b id="admBadge">Mode admin</b><b id="ledTest" class="admonly">Test LED</b></div>
+<div class="appver"><span id="appVer">Version 3.38</span><b id="admBadge">Mode admin</b><b id="ledTest" class="admonly">Test LED</b></div>
 </div></section>
 
 <nav id="tabbar">
@@ -1055,9 +1055,19 @@ const LED={numbers(l){const c=new Uint8Array(20);l.forEach(x=>{const n=typeof x=
   hit(h){if(h.n===25)return LED.blink(255,80,0,25);if(!(h.n>=1&&h.n<=20))return;const col=h.m===3?[255,200,0]:h.m===2?[0,255,0]:[255,0,0];const c=new Uint8Array(16);c[0]=Math.max(1,Math.min(3,h.m));c[1]=col[0];c[2]=col[1];c[3]=col[2];c[10]=LEDPOS[h.n];c[12]=20;bleSend(c)},
   wave(){const c=new Uint8Array(16);c[0]=17;c[1]=255;c[2]=176;c[3]=32;c[4]=255;c[5]=40;c[6]=0;c[10]=16;c[12]=5;bleSend(c)}};
 let ledTimer=0,ledKey='',ledPend=false;
-function ledRefresh(delay=0){clearTimeout(ledTimer);ledPend=true;ledTimer=setTimeout(()=>{ledPend=false;if(App.mod&&App.screen==='play'){const l=App.mod.leds();ledKey=JSON.stringify(l);LED.numbers(l)}else{ledKey='';LED.clear()}},delay)}
+/* petites animations de LED (sobres) : changement de joueur, beaux coups, victoire. Codes couleur de la cible : 1 rouge, 2 orange, 3 jaune, 4 vert, 5 cyan, 6 bleu, 7 violet */
+const LORD=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const LEDFX={on:0,tm:0,
+  code(hex){try{const v=parseInt(String(hex).replace('#','').slice(0,6),16),r=(v>>16&255)/255,g=(v>>8&255)/255,b=(v&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(d<.08)return 5;let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h=(h*60+360)%360;
+    return h<18?1:h<42?2:h<68?3:h<160?4:h<200?5:h<255?6:h<330?7:1}catch(e){return 5}},
+  run(F,dt){clearTimeout(this.tm);this.on=1;let i=0;const step=()=>{if(i>=F.length){this.on=0;ledKey='';ledRefresh(0);return}try{LED.numbers(F[i++])}catch(e){}this.tm=setTimeout(step,dt)};step()},
+  turn(hex){const c=this.code(hex),F=[];for(let k=0;k<10;k++)F.push([0,1,2,3].map(j=>({n:LORD[(k*2+j)%20],c})));F.push([]);this.run(F,110)},
+  wow(){const P=[1,2,3,4,5,6,7],F=[];for(let k=1;k<=5;k++)F.push(LORD.slice(0,k*4).map((n,i)=>({n,c:P[i%7]})));F.push(LORD.map((n,i)=>({n,c:P[(i+3)%7]})));F.push([]);this.run(F,100)},
+  win(){const P=[1,2,3,4,5,6,7],F=[];for(let k=0;k<16;k++)F.push(LORD.map((n,i)=>({n,c:P[Math.floor((i+k)/3)%7]})));F.push([]);this.run(F,125)}};
+try{window.LEDFX=LEDFX}catch(e){}
+function ledRefresh(delay=0){clearTimeout(ledTimer);ledPend=true;ledTimer=setTimeout(()=>{ledPend=false;if(LEDFX.on)return;if(App.mod&&App.screen==='play'){const l=App.mod.leds();ledKey=JSON.stringify(l);LED.numbers(l)}else{ledKey='';LED.clear()}},delay)}
 // si les cibles changent en cours de volée (nouveau bateau, nouveau bloc…), on met à jour les LED
-window.__led=()=>ledKey;setInterval(()=>{try{if(ledPend||!App.mod||App.screen!=='play')return;const l=App.mod.leds()||[],k=JSON.stringify(l);if(k!==ledKey){ledKey=k;LED.numbers(l)}}catch(e){}},400);
+window.__led=()=>ledKey;setInterval(()=>{try{if(ledPend||LEDFX.on||!App.mod||App.screen!=='play')return;const l=App.mod.leds()||[],k=JSON.stringify(l);if(k!==ledKey){ledKey=k;LED.numbers(l)}}catch(e){}},400);
 async function bleConnect(){
   audio();$('err').textContent='';
   if(NB){if(ble.ok)return;$('btTxt').textContent='Recherche de la Granboard…';NB.connect();return}
@@ -2595,7 +2605,7 @@ const BESTIAIRE=(()=>{
       dmg=Math.min(dmg,m.hp);m.hp-=dmg;p.dmg+=dmg;M_.flash=1;M_.hurt=.45;M_.slash.push({t:0,a:-.6+rnd()*1.2,s:.8+mult*.25});
       FX.texts.push({x:BX+(rnd()-.5)*140,y:BY-330,t:'−'+dmg,life:1.2,big:true});FX.shake+=2+mult*2;snd(mult>=3?'dj_crit':'dj_slash',mult>=2?1:.85);
       App.toast(tag,mult>=3?'Coup critique !':mult===2?'Coup puissant':'Touché');
-      if(m.hp<=0){p.kills++;M_.kills++;M_.anim={ty:'die',t:0};setTimeout(()=>snd('dj_death',1),180);FX.texts.push({x:BX,y:BY-420,t:m.b.boss?'BOSS VAINCU !':'VAINCU !',life:1.8,big:true})}}
+      if(m.hp<=0){p.kills++;M_.kills++;try{LEDFX.wow()}catch(e){}M_.anim={ty:'die',t:0};setTimeout(()=>snd('dj_death',1),180);FX.texts.push({x:BX,y:BY-420,t:m.b.boss?'BOSS VAINCU !':'VAINCU !',life:1.8,big:true})}}
     else if(st==='def'){// garde : fin du tour, dégâts du monstre réduits jusqu'au prochain tour d'un joueur
       const g=Math.min(.95,[0,.4,.6,.8][mult]+M_.guardB);M_.guard=Math.max(M_.guard,g);p.def++;M_.phase='guard';FX.texts.push({x:330,y:760,t:'⛨ Garde −'+Math.round(g*100)+' %',life:1.4,big:true});snd('dj_guard',.7);App.toast(tag,'En garde · fin du tour');
       if(App.screen==='play'){App.screen='settle';App.settleAt=clock}doSettle()}
@@ -2606,7 +2616,7 @@ const BESTIAIRE=(()=>{
     if(M_.limit>=4){M_.limit-=4;setTimeout(()=>{if(M_&&!M_.dead&&M_.mon.hp>0)limitStrike()},350)}}
   function limitStrike(){const m=M_.mon,p=P(),dmg=Math.min(50,m.hp);m.hp-=dmg;p.dmg+=dmg;M_.lim=1;M_.flash=1;M_.hurt=.7;FX.shake+=22;snd('dj_crit',1);setTimeout(()=>snd('dj_crit',.8),120);
     for(let k=0;k<4;k++)M_.slash.push({t:-k*.06,a:-1+k*.6,s:1.8});FX.texts.push({x:BX,y:BY-360,t:'FUREUR ! −'+dmg,life:1.8,big:true});
-    if(m.hp<=0){p.kills++;M_.kills++;M_.anim={ty:'die',t:0};setTimeout(()=>snd('dj_death',1),180);FX.texts.push({x:BX,y:BY-430,t:m.b.boss?'BOSS VAINCU !':'VAINCU !',life:1.8,big:true})}}
+    if(m.hp<=0){p.kills++;M_.kills++;try{LEDFX.wow()}catch(e){}M_.anim={ty:'die',t:0};setTimeout(()=>snd('dj_death',1),180);FX.texts.push({x:BX,y:BY-430,t:m.b.boss?'BOSS VAINCU !':'VAINCU !',life:1.8,big:true})}}
   // coffres : une volée pour mettre 3 marques dans un numéro (triple = ouvert), sinon un monstre surgit
   function openChest(){const C=M_.chest;let r=rnd()*ITEMS.reduce((a,b)=>a+b.w,0),it=ITEMS[0];for(const x of ITEMS){r-=x.w;if(r<=0){it=x;break}}C.item=it;C.open=1;M_.items.push(it);
     ({potion:()=>M_.hp=MAXHP,petite:()=>M_.hp=Math.min(MAXHP,M_.hp+40),epee:()=>M_.atkB+=5,bouclier:()=>M_.guardB+=.15,cor:()=>M_.limit=Math.max(M_.limit,3),bombe:()=>M_.bombNext+=40,poison:()=>M_.weakNext=.3,armure:()=>M_.armor+=3,bottes:()=>M_.slow*=.85,anneau:()=>M_.regen+=3})[it.k]();
@@ -7156,7 +7166,7 @@ const BOWLING=(()=>{
     else if(k===last()&&f.length===2&&f[0]===10&&n===10){msg='STRIKE !';fresh=true}
     else if(k===last()&&f.length===3&&n===10){msg='STRIKE !'}
     else msg=n===0?(M_.st&&M_.st.gut?'Rigole':'Aucune quille'):n+' quille'+(n>1?'s':'');
-    M_.msg=msg;M_.msgT=2.2;if(msg.endsWith('!'))try{App.toast(msg,M_.players[M_.cur].name)}catch(e){}
+    M_.msg=msg;M_.msgT=2.2;if(msg==='STRIKE !')try{LEDFX.wow()}catch(e){}if(msg.endsWith('!'))try{App.toast(msg,M_.players[M_.cur].name)}catch(e){}
     if(frameDone(p)){M_.phase='done';M_.queue=[];if(App.screen==='play'){App.screen='settle';App.settleAt=clock}return}
     if(glOk){if(fresh)B3D.rack();else B3D.removeFallen();B3D.placeBall(0)}
     if(App.vd>=3){M_.bonus=true;M_.phase='roll';if(App.screen==='play'){App.screen='settle';App.settleAt=clock}return}
@@ -8060,7 +8070,7 @@ const CLASSIC=(()=>{
     const EXD=.75;
     function exStep(dt){const e=M_.ex;if(!e)return;e.t+=dt;const n=e.items.length;
       while(e.k<n&&e.t>=e.k*EXD){CS.slam(e.k);F().shake=8+e.k*3;e.k++}
-      const tt=n*EXD+.3;if(!e.tt&&e.t>=tt){e.tt=1;F().flash=.4;F().fcol='#ffd166';if(e.lvl>=3){CS.crowd(1.1,3.4);fireworks(5)}else if(e.lvl>=1){CS.crowd(.45+e.lvl*.25,2.2);fireworks(e.lvl)}else CS.crowd(.4,1.5)}
+      const tt=n*EXD+.3;if(!e.tt&&e.t>=tt){e.tt=1;try{if(e.lvl>=1)LEDFX.wow()}catch(x){}F().flash=.4;F().fcol='#ffd166';if(e.lvl>=3){CS.crowd(1.1,3.4);fireworks(5)}else if(e.lvl>=1){CS.crowd(.45+e.lvl*.25,2.2);fireworks(e.lvl)}else CS.crowd(.4,1.5)}
       if(e.t>tt+2.2)M_.ex=null}
     function exDraw(X,W,H){const e=M_.ex;if(!e||e.t<0)return;const n=e.items.length,tt=n*EXD+.3,out=Math.max(0,e.t-(tt+1.6))/.4,al=1-Math.min(1,out),cy=H*.42,bh=300;
       X.save();X.globalAlpha=.78*al;X.fillStyle='#05060b';X.fillRect(0,cy-bh/2,W,bh);X.globalAlpha=al;X.fillStyle='#ffd166';X.fillRect(0,cy-bh/2,W,3);X.fillRect(0,cy+bh/2-3,W,3);
@@ -8073,7 +8083,7 @@ const CLASSIC=(()=>{
       X.restore()}
     function won(i){const p=M_.ps[i];if(!CN.every(n=>p.mk[n]>=3))return false;const o=M_.ps.filter((q,k)=>k!==i);if(M_.o.mode===2||!o.length)return true;
       return M_.o.mode===0?o.every(q=>p.pts>=q.pts):o.every(q=>p.pts<=q.pts)}
-    function voleyBanner(t){if(t===180){banner('180','MAXIMUM','#ffd166',1.8,2.6);fireworks(5);F().flash=.6;F().fcol='#ffd166';F().shake=16;SFX.win()}
+    function voleyBanner(t){if(t>=100)try{LEDFX.wow()}catch(e){}if(t===180){banner('180','MAXIMUM','#ffd166',1.8,2.6);fireworks(5);F().flash=.6;F().fcol='#ffd166';F().shake=16;SFX.win()}
       else if(t>=140){banner(String(t),'TON '+(t-100),'#ff9f1c',1.4,1.8);fireworks(2)}else if(t>=100){banner(String(t),'TON','#ff9f1c',1.2,1.6);fireworks(1)}}
     function fireworks(k){const L=LAY();if(!L)return;for(let j=0;j<k;j++)setTimeout(()=>{if(!M_)return;const x=L.W*(.15+Math.random()*.7),y=L.H*(.15+Math.random()*.35),c=['#ffd166','#ff4d6d','#4cc9f0','#80ed99','#c77dff'];
       burst(x,y,50,[c[j%5],c[(j+2)%5],'#ffffff'],1.4);ring(x,y,120,c[j%5],4);SFX.pop()},j*260);const L2=LAY();burst(L2.W/2,L2.H*.3,70,['#ffd166','#ff4d6d','#4cc9f0','#80ed99','#c77dff'],1.6,'conf')}
@@ -8612,12 +8622,12 @@ function goWait(fn){if(App.online){App.screen='busy';setTimeout(fn,700);return} 
   const np=$('nextPrompt');np.querySelector('span').textContent='Suivant';
   np.classList.remove('on');void np.offsetWidth;np.classList.add('on');updHud(true)}
 function goNext(){if(App.screen!=='wait'||!App.next)return;const f=App.next;App.next=null;$('nextPrompt').classList.remove('on');f()}
-function announce(show,begin){show();App.screen='hand';App.shownAt=clock;App.annBegin=begin;SFX.turnDown();
+function announce(show,begin){show();try{const q=App.S&&App.S.players[App.S.cur];if(q&&App.S.players.length>1)LEDFX.turn(q.color)}catch(e){}App.screen='hand';App.shownAt=clock;App.annBegin=begin;SFX.turnDown();
   clearTimeout(App.annT);App.annT=setTimeout(()=>{App.annT=null;if(App.screen!=='hand'||!App.S)return;SFX.turnUp();begin()},1350)}
 $('nextPrompt').onclick=()=>{audio();if(window.__nbOn&&__nbOn()){$('nextPrompt').classList.remove('on');return __nbPress()}goNext()};
 
 function finalScreen(){
-  try{HUE.win()}catch(e){}const S=App.S,multi=S.players.length>1;App.screen='final';App.shownAt=clock;hideScene('mFort');hideBand();
+  try{HUE.win()}catch(e){}try{LEDFX.win()}catch(e){}const S=App.S,multi=S.players.length>1;App.screen='final';App.shownAt=clock;hideScene('mFort');hideBand();
   const T=S.players.map((p,i)=>({p,i,t:S.res[i].reduce((a,r)=>a+(r?r.score:0),0),st:S.res[i].reduce((a,r)=>a+(r?r.stars:0),0)})).sort((a,b)=>b.t-a.t);
   let prevBest=0;T.forEach((x,k)=>{const rk=T.findIndex(y=>y.t===x.t)+1;const s=ST.get(x.p.id);if(k===0)prevBest=s.best[S.game]||0;ST.game(x.p.id,S.game,x.t,rk,S.players.length,S.levels.length,x.t,fmt(x.t)+' pts')});
   if(App.P)return partyEnd(T.map(x=>({i:(x.i+(S.rot||0))%S.players.length,rk:T.findIndex(y=>y.t===x.t)+1,ok:S.res[x.i].filter(r=>r&&r.won).length*2>=S.levels.length})));
@@ -8670,7 +8680,7 @@ App.dart=h=>{
   if(h.n===25&&BULL[App.S.game]){const o=store.get('bull_'+App.S.game,'all');if(o==='off'||(o==='db'&&h.m!==2))h={n:0,m:0,bullOff:1}}
   App.hitGood=true;
   let snap=null;if(App.S&&App.S.duel&&App.mod.snapGet&&humanTurn()){try{snap={m:dclone(App.mod.snapGet()),vd:App.vd,cur:App.S.cur}}catch(e){snap=null}}
-  if(App.mod.dart(h)){if(snap){App.undo.push(snap);if(App.undo.length>60)App.undo.shift()}ST.dart(((App.mod.thrower&&App.S.players[App.S.cur].members)?App.mod.thrower():App.S.players[App.S.cur]).id,h);if(!App.mod.ledHit||App.mod.ledHit(h))LED.hit(App.hitGood===false?{n:h.n,m:1}:h);try{HUE.hit(h,App.hitGood!==false)}catch(e){}ledRefresh(1500);App.vd++;updHud(true);drawTB();
+  if(App.mod.dart(h)){if(snap){App.undo.push(snap);if(App.undo.length>60)App.undo.shift()}ST.dart(((App.mod.thrower&&App.S.players[App.S.cur].members)?App.mod.thrower():App.S.players[App.S.cur]).id,h);if(!App.mod.ledHit||App.mod.ledHit(h))LED.hit(App.hitGood===false?{n:h.n,m:1}:h);if(h.n===25&&h.m===2&&App.hitGood!==false)setTimeout(()=>{try{LEDFX.wow()}catch(e){}},300);try{HUE.hit(h,App.hitGood!==false)}catch(e){}ledRefresh(1500);App.vd++;updHud(true);drawTB();
     if(App.vd>=3&&App.screen==='play'){App.screen='settle';App.settleAt=clock;if(App.S.duel&&App.mod.settle)App.mod.settle()}}
 };
 $('hMenu').onclick=()=>{if(!['play','settle','switch','wait'].includes(App.screen)||!App.S)return;$('pzUndo').style.display=App.S.duel&&App.mod&&App.mod.snapGet&&App.S.game!=='plateau'&&!App.online?'':'none';App.paused=true;const S=App.S;$('pauseSub').textContent=GNAME[S.game]+' · '+S.players[S.cur].name+(S.duel?'':' · Volée '+S.vol[S.cur]+' / 3');
@@ -8770,7 +8780,7 @@ function beginDuelTurn(){hideBand();hideScene('mPause');App.paused=false;App.mod
 function dchip(i,cls=''){const p=App.S.players[i],v=App.mod.scores()[i];return '<span class="pc '+cls+'" style="--c:'+p.color+'"><i class="dot" style="background:'+p.color+'"></i><span class="nm">'+esc(p.name)+'</span><b>'+v+'</b></span>'}
 function endDuelTurn(){const wasBot=!!(App.S.players[App.S.cur]||{}).bot;const r=App.mod.endTurn();ST.save();if(r==='over'){App.screen='switchEnd'}else if(App.S.game==='plateau'||wasBot||App.online){App.screen='busy';App.mod.advance();announce(duelBand,beginDuelTurn)}else App.screen='switch'}
 function duelFinal(){
-  if(App.P&&App.S&&App.S.game==='plateau')return partyMini();
+  if(App.P&&App.S&&App.S.game==='plateau')return partyMini();try{if(!App.P)LEDFX.win()}catch(e){}
   const S=App.S,mod=App.mod,multi=S.players.length>1;App.screen='final';App.shownAt=clock;hideBand();
   const R=mod.results();
   R.forEach(x=>{const rk=mod.coop?1:R.findIndex(y=>y.score===x.score)+1,q=S.players[x.i];(q.members||[q]).forEach(m=>ST.game(m.id,S.game,x.v,rk,mod.coop?1:S.players.length,S.len,mod.coop?x.v:x.score,x.main))});// en équipe : chaque membre garde la partie dans son historique
@@ -9303,7 +9313,7 @@ const ONLINE=(()=>{
   beginDuelTurn=function(){if(App.online&&bandSeed!=null){const sd=bandSeed;bandSeed=null;return withSeed(sd,()=>_bdt.apply(this,arguments))}return _bdt.apply(this,arguments)};
   function guestBand(m){if(!App.mod||!App.S||(m.g&&App.S.game!==m.g))return;clearTimeout(bandT);
     try{if(m.m)App.mod.snapSet(deser(m.m,App.mod.snapGet()));if(m.ext&&App.mod.extSet)App.mod.extSet(m.ext)}catch(e){}
-    App.S.cur=m.cur;first=0;try{duelBand();SFX.turnDown()}catch(e){console.error(e)}App.screen='hand';
+    App.S.cur=m.cur;first=0;try{duelBand();SFX.turnDown();const q=App.S.players[App.S.cur];if(q&&App.S.players.length>1)LEDFX.turn(q.color)}catch(e){console.error(e)}App.screen='hand';
     bandT=setTimeout(()=>{if(!ingame)return;if(App.screen!=='hand'){try{hideBand()}catch(e){}return}try{SFX.turnUp()}catch(e){}bandSeed=m.seed;try{beginDuelTurn()}catch(e){console.error(e)}replayAt=Date.now()},1350)}
   showFortCard=function(){const r=_sfc.apply(this,arguments);if(App.online&&!App.online.guest&&ingame&&App.screen==='fort'){fortTick(true);bcast({t:'ui',ui:'card',S:plainS()})}return r};
   beginVolley=function(){const r=_bv.apply(this,arguments);if(App.online&&!App.online.guest&&ingame){fortTick(true);bcast({t:'ui',ui:'vol',S:plainS()})}return r};
@@ -9381,7 +9391,7 @@ const ONLINE=(()=>{
       if(acts){acts.innerHTML='';if(mine)addBtn(acts,S.f===0&&S.lastFort==null?'Commencer':'Lancer le fort',()=>toHost({t:'d',h:{btn:true}}),'pri');else{const sp=document.createElement('span');sp.className='kv';sp.textContent='En attente de '+S.players[S.cur].name;acts.appendChild(sp)}}
       App.fortDefault=()=>{if(mine)toHost({t:'d',h:{btn:true}})};App.screen='fort'}
     else if(m.ui==='vol'){const wasHand=App.screen==='hand';hideScene('mFort');hideScene('mPause');hideBand();App.vd=0;App.screen='play';if(wasHand)try{SFX.turnUp()}catch(e){}try{updHud(true);drawTB();ledRefresh(250)}catch(e){}}
-    else if(m.ui==='hand'){try{showHand();SFX.turnDown()}catch(e){console.error(e)}App.screen='hand'}
+    else if(m.ui==='hand'){try{showHand();SFX.turnDown();const q=App.S.players[App.S.cur];if(q&&App.S.players.length>1)LEDFX.turn(q.color)}catch(e){console.error(e)}App.screen='hand'}
     else if(m.ui==='final'){ingame=true;try{finalScreen()}catch(e){console.error(e)}}}
   /* ---------- Party : l'hôte relaie chaque nouveau jeu et les écrans entre deux mini-jeux ---------- */
   const _nd=newDuel,_ns=newSession;
