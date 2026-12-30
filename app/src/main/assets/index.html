@@ -653,9 +653,9 @@ body.th-x01,body.th-cricket{--tf:'DA baseball',Impact,sans-serif;--thud:#0b0f1c;
 body.th-x01{--tacc:#ffd166}body.th-cricket{--tacc:#4cc9f0}
 body.th-x01 .b-row,body.th-cricket .b-row{color:rgba(255,255,255,.78)}body.th-x01 .b-row b,body.th-cricket .b-row b{color:var(--tacc)}
 /* bouton « Suivant » : bien visible, avec un point qui clignote franchement */
-html body #nextPrompt{gap:14px;padding:12px 30px 12px 22px!important;border:3px solid var(--tacc,var(--acc,#ffb020))!important;background:rgba(11,13,17,.88);color:#fff;font-family:Inter,system-ui,sans-serif;font-size:clamp(20px,4.8vh,32px)!important;font-weight:900;letter-spacing:.06em;box-shadow:0 6px 24px rgba(0,0,0,.55)}
+html body #nextPrompt{gap:12px;padding:9px 24px 9px 18px!important;border:3px solid var(--tacc,var(--acc,#ffb020))!important;background:rgba(11,13,17,.88);color:#fff;font-family:Inter,system-ui,sans-serif;font-size:clamp(17px,4vh,26px)!important;font-weight:900;letter-spacing:.06em;box-shadow:0 6px 24px rgba(0,0,0,.55)}
 html body #nextPrompt.on{animation:npGlow 1.2s ease-in-out infinite}
-html body #nextPrompt i{width:clamp(16px,3.4vh,24px);height:clamp(16px,3.4vh,24px);background:var(--tacc,var(--acc,#ffb020));animation:npBlink 1s steps(1,end) infinite,npPulse 1s ease-in-out infinite}
+html body #nextPrompt i{width:clamp(14px,2.9vh,20px);height:clamp(14px,2.9vh,20px);background:var(--tacc,var(--acc,#ffb020));animation:npBlink 1s steps(1,end) infinite,npPulse 1s ease-in-out infinite}
 @keyframes npBlink{50%{opacity:.15}}
 @keyframes npGlow{0%,100%{box-shadow:0 6px 24px rgba(0,0,0,.55),0 0 0 0 rgba(255,176,32,.0)}50%{box-shadow:0 6px 24px rgba(0,0,0,.55),0 0 22px 4px rgba(255,176,32,.55)}}
 </style>
@@ -842,7 +842,7 @@ html body #nextPrompt i{width:clamp(16px,3.4vh,24px);height:clamp(16px,3.4vh,24p
     <div class="pcard c12 setrow"><div><h4 class="lbl">Langue</h4><div class="kv" id="setLangTxt">Langue de l’appareil</div></div><select id="setLang" class="btn sm" aria-label="Langue"></select></div>
     <div class="pcard c12 setrow"><div><h4 class="lbl">Application</h4><div class="kv" id="setVer">Darts Arcade</div></div><button class="btn sm" id="setLic">Mentions et licences</button></div>
   </div>
-<div class="appver"><span id="appVer">Version 3.38</span><b id="admBadge">Mode admin</b><b id="ledTest" class="admonly">Test LED</b></div>
+<div class="appver"><span id="appVer">Version 3.39</span><b id="admBadge">Mode admin</b><b id="ledTest" class="admonly">Test LED</b></div>
 </div></section>
 
 <nav id="tabbar">
@@ -1062,8 +1062,13 @@ const LEDFX={on:0,tm:0,
     return h<18?1:h<42?2:h<68?3:h<160?4:h<200?5:h<255?6:h<330?7:1}catch(e){return 5}},
   run(F,dt){clearTimeout(this.tm);this.on=1;let i=0;const step=()=>{if(i>=F.length){this.on=0;ledKey='';ledRefresh(0);return}try{LED.numbers(F[i++])}catch(e){}this.tm=setTimeout(step,dt)};step()},
   turn(hex){const c=this.code(hex),F=[];for(let k=0;k<10;k++)F.push([0,1,2,3].map(j=>({n:LORD[(k*2+j)%20],c})));F.push([]);this.run(F,110)},
-  wow(){const P=[1,2,3,4,5,6,7],F=[];for(let k=1;k<=5;k++)F.push(LORD.slice(0,k*4).map((n,i)=>({n,c:P[i%7]})));F.push(LORD.map((n,i)=>({n,c:P[(i+3)%7]})));F.push([]);this.run(F,100)},
-  win(){const P=[1,2,3,4,5,6,7],F=[];for(let k=0;k<16;k++)F.push(LORD.map((n,i)=>({n,c:P[Math.floor((i+k)/3)%7]})));F.push([]);this.run(F,125)}};
+  // beau coup : une couleur descend du 20 des deux côtés jusqu'au 3, puis une autre remonte du 3 jusqu'au 20
+  wow(a=2,b=6){const F=[],top=i=>Math.min(i,20-i),bot=i=>Math.abs(i-10);
+    for(let k=0;k<=10;k+=2)F.push(LORD.map((n,i)=>top(i)<=k?{n,c:a}:null).filter(Boolean));
+    for(let k=0;k<=10;k+=2)F.push(LORD.map((n,i)=>({n,c:bot(i)<=k?b:a})));F.push([]);this.run(F,85)},
+  // victoire : le tour de la cible dans la couleur du gagnant, puis 3 flashs alternés avec le jaune
+  win(hex){const c=hex?this.code(hex):4,o=c===3?2:3,F=[];for(let k=1;k<=10;k++)F.push(LORD.slice(0,k*2).map(n=>({n,c})));
+    for(let r=0;r<3;r++){F.push(LORD.map(n=>({n,c:o})));F.push(LORD.map(n=>({n,c})))}F.push([]);this.run(F,130)}};
 try{window.LEDFX=LEDFX}catch(e){}
 function ledRefresh(delay=0){clearTimeout(ledTimer);ledPend=true;ledTimer=setTimeout(()=>{ledPend=false;if(LEDFX.on)return;if(App.mod&&App.screen==='play'){const l=App.mod.leds();ledKey=JSON.stringify(l);LED.numbers(l)}else{ledKey='';LED.clear()}},delay)}
 // si les cibles changent en cours de volée (nouveau bateau, nouveau bloc…), on met à jour les LED
@@ -2726,7 +2731,7 @@ const BESTIAIRE=(()=>{
       ctx.font=F(600,20);ctx.fillStyle='#d6dbe1';ctx.fillText(C.open?C.item.txt:'Une volée pour ouvrir la serrure : 3 marques dans le '+C.n+' (triple = ouvert)',800,my+32);
       if(!C.open)for(let k=0;k<3;k++){const on=k<C.marks;ctx.fillStyle=on?'#d4b26a':'rgba(0,0,0,.6)';ctx.beginPath();ctx.arc(760+k*40,my+66,13,0,7);ctx.fill();ctx.strokeStyle='#d4b26a';ctx.lineWidth=2;ctx.stroke();if(on){ctx.fillStyle='#1a1205';ctx.font=F(900,14);ctx.fillText('✓',760+k*40,my+71)}}}
     const my=Math.max(vy0+236,236);if(!M_.chest){ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='#fff';ctx.font=G(44);ctx.fillStyle='#e8d9b5';ctx.fillText(m.b.nom+(m.b.boss?' · BOSS':''),800,my);
-    ctx.font=F(800,16);bar(600,my+14,400,20,m.hp/m.max,'#e9ecef');ctx.fillStyle='#0b0d11';ctx.fillText(Math.ceil(m.hp)+' / '+m.max,800,my+30);
+    ctx.font=F(800,16);bar(600,my+14,400,20,m.hp/m.max,'#e9ecef');{const ht=Math.ceil(m.hp)+' / '+m.max;ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineJoin='round';ctx.strokeText(ht,800,my+30);ctx.fillStyle='#fff';ctx.fillText(ht,800,my+30)}
     if(m.b.pw){ctx.font=F(600,19);ctx.fillStyle='#d6dbe1';ctx.fillText(m.b.pw,800,my+60)}}
     // ordre des tours : discrète colonne de médaillons à gauche, le tour en cours un peu plus grand avec son nom
     {const up=upcoming(6),cx=vx0+64;let y=vy0+130;
@@ -7226,7 +7231,7 @@ const BOWLING=(()=>{
     if(M_.msgT>0&&M_.msg){X.globalAlpha=Math.min(1,M_.msgT*2);X.font='900 64px "DA bowling",Inter,sans-serif';X.textAlign='center';X.lineWidth=8;X.strokeStyle='rgba(0,0,0,.6)';X.strokeText(M_.msg,W/2,H*.3);X.fillStyle='#fff';X.fillText(M_.msg,W/2,H*.3);X.globalAlpha=1}
     // tableau des quilles : le numéro à viser pour chaque quille (pleine = debout, vide = tombée)
     {const st=glOk?B3D.pinStates():[],g=Math.max(46,Math.min((H*.6-64)/2.64,(W*.29-60)/4,86)),R=g*.46,cx=W-2*g-50,cy=H*.5+g*.88,lay=[[0,0],[-1,1],[1,1],[-2,2],[0,2],[2,2],[-3,3],[-1,3],[1,3],[3,3]];
-      X.fillStyle='rgba(12,10,8,.55)';rr(cx-4*g*.5-30,cy-3*g*.88-22,4*g+60,3*g*.88+64,14);X.fill();X.textAlign='center';
+      X.fillStyle='rgba(12,10,8,.42)';rr(cx-1.5*g-R-14,cy-3*g*.88+10-R-14,3*g+2*R+28,3*g*.88+2*R+28,14);X.fill();X.textAlign='center';
       lay.forEach(([c,r],i)=>{const x=cx+c*g*.5,y=cy-r*g*.88+10,up=M_.busy?st[i]===2:st[i]===2;
         X.beginPath();X.arc(x,y,R,0,7);if(up){X.fillStyle='#f4f1ea';X.fill();X.strokeStyle='#c92a2a';X.lineWidth=Math.max(3,R*.12);X.stroke()}else{X.strokeStyle='rgba(255,255,255,.35)';X.lineWidth=2;X.setLineDash([4,4]);X.stroke();X.setLineDash([])}
         X.fillStyle=up?'#111':'rgba(255,255,255,.55)';X.font='900 '+Math.round(R*.82)+'px Inter,system-ui,sans-serif';X.textBaseline='middle';X.fillText(PINNUM[i],x,y+1);X.textBaseline='alphabetic'});}
@@ -8620,14 +8625,15 @@ $('bGo').onclick=()=>{audio();if(App.annT){clearTimeout(App.annT);App.annT=null;
 function goWait(fn){if(App.online){App.screen='busy';setTimeout(fn,700);return}   // en ligne : pas d'attente du bouton
   App.screen='wait';App.shownAt=clock;App.next=fn;LED.clear();
   const np=$('nextPrompt');np.querySelector('span').textContent='Suivant';
-  np.classList.remove('on');void np.offsetWidth;np.classList.add('on');updHud(true)}
+  np.classList.remove('on');void np.offsetWidth;np.classList.add('on');updHud(true);
+  if(App.btnQ&&clock-App.btnQ<60){App.btnQ=0;setTimeout(goNext,150)}}
 function goNext(){if(App.screen!=='wait'||!App.next)return;const f=App.next;App.next=null;$('nextPrompt').classList.remove('on');f()}
 function announce(show,begin){show();try{const q=App.S&&App.S.players[App.S.cur];if(q&&App.S.players.length>1)LEDFX.turn(q.color)}catch(e){}App.screen='hand';App.shownAt=clock;App.annBegin=begin;SFX.turnDown();
   clearTimeout(App.annT);App.annT=setTimeout(()=>{App.annT=null;if(App.screen!=='hand'||!App.S)return;SFX.turnUp();begin()},1350)}
 $('nextPrompt').onclick=()=>{audio();if(window.__nbOn&&__nbOn()){$('nextPrompt').classList.remove('on');return __nbPress()}goNext()};
 
 function finalScreen(){
-  try{HUE.win()}catch(e){}try{LEDFX.win()}catch(e){}const S=App.S,multi=S.players.length>1;App.screen='final';App.shownAt=clock;hideScene('mFort');hideBand();
+  try{HUE.win()}catch(e){}try{const S=App.S,T=S.players.map((p,i)=>({p,t:S.res[i].reduce((a,r)=>a+(r?r.score:0),0)})).sort((a,b)=>b.t-a.t);LEDFX.win(T[0]&&T[0].p.color)}catch(e){try{LEDFX.win()}catch(x){}}const S=App.S,multi=S.players.length>1;App.screen='final';App.shownAt=clock;hideScene('mFort');hideBand();
   const T=S.players.map((p,i)=>({p,i,t:S.res[i].reduce((a,r)=>a+(r?r.score:0),0),st:S.res[i].reduce((a,r)=>a+(r?r.stars:0),0)})).sort((a,b)=>b.t-a.t);
   let prevBest=0;T.forEach((x,k)=>{const rk=T.findIndex(y=>y.t===x.t)+1;const s=ST.get(x.p.id);if(k===0)prevBest=s.best[S.game]||0;ST.game(x.p.id,S.game,x.t,rk,S.players.length,S.levels.length,x.t,fmt(x.t)+' pts')});
   if(App.P)return partyEnd(T.map(x=>({i:(x.i+(S.rot||0))%S.players.length,rk:T.findIndex(y=>y.t===x.t)+1,ok:S.res[x.i].filter(r=>r&&r.won).length*2>=S.levels.length})));
@@ -8670,13 +8676,15 @@ App.dart=h=>{
     if(clock-App.shownAt<.5)return;
     if(App.screen==='play'&&!App.paused&&App.mod&&App.mod.btn&&App.mod.btn()){updHud(true);return}
     // fléchette non détectée (dans le mur…) : le bouton compte un raté ; une fois la volée finie, il passe au joueur suivant
+    // bouton appuyé pendant la fin d'animation (volée finie, boule qui roule…) : retenu, on passe au suivant dès que tout est fini
+    if(!App.paused&&App.mod&&humanTurn()&&(App.screen==='settle'||(App.screen==='play'&&App.mod.busyNow&&App.mod.busyNow()))){App.btnQ=clock;return}
     if(App.screen==='play'&&!App.paused&&App.mod&&humanTurn()&&App.vd<3){App.dart({n:0,m:1,miss:1});return}
     if(App.screen==='setup')$('suGo').click();
     else if(App.screen==='fort'&&App.fortDefault)App.fortDefault();
     else if(App.screen==='wait')goNext();
     else if(App.screen==='final'&&App.resultDefault)App.resultDefault();
     return}
-  if(App.screen!=='play'||App.paused)return;
+  if(App.screen!=='play'||App.paused)return;App.btnQ=0;
   if(h.n===25&&BULL[App.S.game]){const o=store.get('bull_'+App.S.game,'all');if(o==='off'||(o==='db'&&h.m!==2))h={n:0,m:0,bullOff:1}}
   App.hitGood=true;
   let snap=null;if(App.S&&App.S.duel&&App.mod.snapGet&&humanTurn()){try{snap={m:dclone(App.mod.snapGet()),vd:App.vd,cur:App.S.cur}}catch(e){snap=null}}
@@ -8780,7 +8788,7 @@ function beginDuelTurn(){hideBand();hideScene('mPause');App.paused=false;App.mod
 function dchip(i,cls=''){const p=App.S.players[i],v=App.mod.scores()[i];return '<span class="pc '+cls+'" style="--c:'+p.color+'"><i class="dot" style="background:'+p.color+'"></i><span class="nm">'+esc(p.name)+'</span><b>'+v+'</b></span>'}
 function endDuelTurn(){const wasBot=!!(App.S.players[App.S.cur]||{}).bot;const r=App.mod.endTurn();ST.save();if(r==='over'){App.screen='switchEnd'}else if(App.S.game==='plateau'||wasBot||App.online){App.screen='busy';App.mod.advance();announce(duelBand,beginDuelTurn)}else App.screen='switch'}
 function duelFinal(){
-  if(App.P&&App.S&&App.S.game==='plateau')return partyMini();try{if(!App.P)LEDFX.win()}catch(e){}
+  if(App.P&&App.S&&App.S.game==='plateau')return partyMini();try{if(!App.P){const R=App.mod.results(),w=R&&R[0]&&App.S.players[R[0].i];LEDFX.win(w&&w.color)}}catch(e){try{if(!App.P)LEDFX.win()}catch(x){}}
   const S=App.S,mod=App.mod,multi=S.players.length>1;App.screen='final';App.shownAt=clock;hideBand();
   const R=mod.results();
   R.forEach(x=>{const rk=mod.coop?1:R.findIndex(y=>y.score===x.score)+1,q=S.players[x.i];(q.members||[q]).forEach(m=>ST.game(m.id,S.game,x.v,rk,mod.coop?1:S.players.length,S.len,mod.coop?x.v:x.score,x.main))});// en équipe : chaque membre garde la partie dans son historique
@@ -9283,7 +9291,7 @@ const ONLINE=(()=>{
   window.__nbPress=()=>{const O=App.online;if(!O)return;if(O.guest){if(hconn&&hconn.open)toHost({t:'d',h:{btn:true}})}else App.dart({btn:true})};
   // fin de tour en ligne : comme en local, on attend le bouton de la cible du joueur qui vient de lancer (le temps de retirer ses fléchettes)
   let nbFn=null;
-  function waitBtn(pd,fn){nbFn=fn;App.screen='busy';setNB(pd)}
+  function waitBtn(pd,fn){nbFn=fn;App.screen='busy';setNB(pd);if(App.btnQ&&clock-App.btnQ<60){App.btnQ=0;setTimeout(()=>{if(nbFn===fn)nbGo()},150)}}
   function nbGo(){const f=nbFn;nbFn=null;setNB(null);if(f){try{f()}catch(e){console.error(e)}}}
   const _edt=endDuelTurn;endDuelTurn=function(){const O=App.online;if(!O||O.guest||!App.S||App.S.game==='plateau')return _edt.apply(this,arguments);
     const pd=owner(),pb=!!(App.S.players[App.S.cur]||{}).bot;if(pb)return _edt.apply(this,arguments);
