@@ -271,6 +271,12 @@ public class MainActivity extends Activity {
     private class Bridge {
         // partage du texte d'invitation (mode en ligne)
         @JavascriptInterface
+        public void copy(final String text) { ui.post(() -> { try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Darts Arcade", text));
+        } catch (Throwable ignored) { } }); }
+
+        @JavascriptInterface
         public void share(final String text) { ui.post(() -> { try {
             Intent i = new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT, text);
             startActivity(Intent.createChooser(i, "Inviter"));
