@@ -842,7 +842,7 @@ html body #nextPrompt i{width:clamp(14px,2.9vh,20px);height:clamp(14px,2.9vh,20p
     <div class="pcard c12 setrow"><div><h4 class="lbl">Langue</h4><div class="kv" id="setLangTxt">Langue de l’appareil</div></div><select id="setLang" class="btn sm" aria-label="Langue"></select></div>
     <div class="pcard c12 setrow"><div><h4 class="lbl">Application</h4><div class="kv" id="setVer">Darts Arcade</div></div><button class="btn sm" id="setLic">Mentions et licences</button></div>
   </div>
-<div class="appver"><span id="appVer">Version 3.39</span><b id="admBadge">Mode admin</b><b id="ledTest" class="admonly">Test LED</b></div>
+<div class="appver"><span id="appVer">Version 3.40</span><b id="admBadge">Mode admin</b><b id="ledTest" class="admonly">Test LED</b></div>
 </div></section>
 
 <nav id="tabbar">
@@ -8217,8 +8217,8 @@ const CLASSIC=(()=>{
       X.textBaseline='alphabetic'}
     function playerStrip(X,W,H,x0,x1,txt){const n=M_.n;if(n<2)return;const gap=12,w=Math.min(340,(x1-x0-gap*(n-1))/n),y=H-122,tot=w*n+gap*(n-1);let x=x0+(x1-x0-tot)/2;
       M_.ps.forEach((q,i)=>{const pl=M_.players[i],cur=i===M_.cur,lift=cur?-8:0;pnl(X,x,y+lift,w,104,16,cur?'rgba(255,255,255,.12)':'rgba(255,255,255,.05)',cur?pl.color:'rgba(255,255,255,.1)',cur?3:1.5);
-        X.fillStyle=pl.color;X.fillRect(x+10,y+lift+14,7,76);X.textAlign='left';X.fillStyle=cur?'#fff':'rgba(255,255,255,.8)';X.font=IF(800,22);X.fillText(uiFit(pl.members?pl.name+' · '+pl.members.map(m=>m.name).join(', '):pl.name,w-140),x+28,y+lift+30);
-        fitF(X,txt(q,i,true),w-40,f=>IF(800,f),24);X.fillStyle='#fff';X.fillText(txt(q,i,true),x+28,y+lift+78);
+        X.fillStyle=pl.color;X.fillRect(x+10,y+lift+14,7,76);X.textAlign='left';X.fillStyle=cur?'#fff':'rgba(255,255,255,.8)';X.font=IF(800,22);X.fillText(uiFit(pl.members?pl.name+' · '+pl.members.map(m=>m.name).join(', '):pl.name,w-140),x+28,y+lift+(is01?50:30));
+        if(!is01){fitF(X,txt(q,i,true),w-40,f=>IF(800,f),24);X.fillStyle='#fff';X.fillText(txt(q,i,true),x+28,y+lift+78)}
         X.textAlign='right';X.fillStyle=i===M_.winner?'#ffd166':'#fff';X.font=NF(64);X.fillText(txt(q,i,false),x+w-16,y+lift+36);x+=w+gap})}
     // historique des volées du joueur en cours, en colonne à gauche
     function histPanel(X,x,y,w,h){const hs=(M_.hist||[]).filter(e=>e.i===M_.cur),pl=M_.players[M_.cur],rh=46,n=Math.max(0,Math.min(hs.length,Math.floor((h-56)/rh)));
@@ -8238,14 +8238,14 @@ const CLASSIC=(()=>{
         const tw=Math.max(260,(X.font=NF(46),X.measureText(t).width+60));pnl(X,cx-tw/2,yy-30,tw,60,30,'rgba(255,209,102,.12)','rgba(255,209,102,'+(.5+.3*Math.sin(M_.t*4))+')',2);
         X.fillStyle='#ffd166';X.fillText(t,cx,yy+2)}}
       // mini stats
-      {const st='Partie '+f1(avg(p))+'   ·   Moyenne '+f1(gavg(M_.cur)||0)+'   ·   Meilleure volée '+p.best;fitF(X,st,lw+40,f=>IF(800,f),34);X.fillStyle='#fff';X.fillText(st,cx,H*.4+Math.min(H*.36,lw*.42)*.5+60)}
+      {const st='Partie '+f1(avg(p))+'   ·   Moyenne '+f1(gavg(M_.cur)||0)+'   ·   Meilleure volée '+p.best,y0=H*.4+Math.min(H*.36,lw*.42)*.5+60,yMax=(M_.n>1?H-122-14:H-30)-24;fitF(X,st,lw+40,f=>IF(800,f),46);X.fillStyle='#fff';X.fillText(st,cx,Math.min(yMax,y0+8))}
       for(const q of M_.fx.pops){const u=1-q.life/1.2;X.globalAlpha=Math.min(1,q.life*2);X.font=NF(64);X.fillStyle=q.col;X.fillText(q.t,cx+lw*.32,H*.3-u*70)}X.globalAlpha=1;
       playerStrip(X,W,H,30,L.bx-L.br*1.35-rsv(L),(q,i,sub)=>sub?('Partie '+f1(avg(q))+(gavg(i)!=null?' · moy. '+f1(gavg(i)):'')):String(Math.round(q.disp)))}
-    function guiCricket(X,W,H,L,p,pl,col){const n=M_.n,tx=40,tw=L.bx-L.br*1.35-tx-30-rsv(L),ty=72,th=H-ty-24,lc=Math.min(130,tw*.16),cw=(tw-lc)/n,rh=Math.min(70,(th-136)/7),hy=ty+62,ry=ty+136;
+    function guiCricket(X,W,H,L,p,pl,col){const n=M_.n,tx=40,tw=L.bx-L.br*1.35-tx-30-rsv(L),th0=H-72-24,HH=Math.round(Math.min(178,Math.max(136,th0*.28))),u=HH/136,lc=Math.min(130,tw*.16),cw=(tw-lc)/n,rh=Math.min(70,(th0-HH)/7),ty=72+Math.max(0,(th0-HH-7*rh)/2),th=H-ty-24,hy=ty+62*u,ry=ty+HH;
       // en-têtes joueurs
-      M_.players.forEach((q,i)=>{const x=tx+lc+i*cw,cur=i===M_.cur,ps=M_.ps[i];if(cur){X.globalAlpha=.9;pnl(X,x+4,ty,cw-8,136+rh*7+10,16,'rgba(255,255,255,.07)',q.color,3);X.globalAlpha=1}
-        X.textAlign='center';X.fillStyle=cur?'#fff':'rgba(255,255,255,.7)';X.font=IF(700,Math.min(22,cw*.14));X.fillText(uiFit(q.members?(cur?thrName(i)+' · '+q.team:q.name):q.name,cw-20),x+cw/2,ty+22);
-        {const mt='MPR '+f1(avg(ps))+(gavg(i)!=null?' · moy. '+f1(gavg(i)):'');fitF(X,mt,cw-14,f=>IF(800,f),27);X.fillStyle='#fff';X.fillText(mt,x+cw/2,ty+118)}
+      M_.players.forEach((q,i)=>{const x=tx+lc+i*cw,cur=i===M_.cur,ps=M_.ps[i];if(cur){X.globalAlpha=.9;pnl(X,x+4,ty,cw-8,HH+rh*7+10,16,'rgba(255,255,255,.07)',q.color,3);X.globalAlpha=1}
+        X.textAlign='center';X.fillStyle=cur?'#fff':'rgba(255,255,255,.7)';X.font=IF(700,Math.min(22,cw*.14));X.fillText(uiFit(q.members?(cur?thrName(i)+' · '+q.team:q.name):q.name,cw-20),x+cw/2,ty+24*u);
+        {const mt='MPR '+f1(avg(ps))+(gavg(i)!=null?' · moy. '+f1(gavg(i)):'');fitF(X,mt,cw-14,f=>IF(800,f),27);X.fillStyle='#fff';X.fillText(mt,x+cw/2,ty+HH-22)}
         const k=1+ps.pop*.25;X.save();X.translate(x+cw/2,hy+12);X.scale(k,k);X.font=NF(Math.min(78,cw*.5));X.fillStyle=i===M_.winner?'#ffd166':q.color;X.fillText(M_.o.mode===2?ps.marks:Math.round(ps.disp),0,0);X.restore()});
       // lignes
       CN.forEach((nn,r)=>{const y=ry+r*rh+rh/2,dead=M_.ps.every(q=>q.mk[nn]>=3),hl=M_.hl[nn]||0;
