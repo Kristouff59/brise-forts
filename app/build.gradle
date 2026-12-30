@@ -10,8 +10,8 @@ android {
         applicationId 'com.dartsarcade.app'
         minSdk 24
         targetSdk 36
-        versionCode 241
-        versionName "3.41"
+        versionCode 242
+        versionName "3.42"
     }
 
     signingConfigs {
