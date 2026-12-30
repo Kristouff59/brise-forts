@@ -842,7 +842,7 @@ html body #nextPrompt i{width:clamp(14px,2.9vh,20px);height:clamp(14px,2.9vh,20p
     <div class="pcard c12 setrow"><div><h4 class="lbl">Langue</h4><div class="kv" id="setLangTxt">Langue de l’appareil</div></div><select id="setLang" class="btn sm" aria-label="Langue"></select></div>
     <div class="pcard c12 setrow"><div><h4 class="lbl">Application</h4><div class="kv" id="setVer">Darts Arcade</div></div><button class="btn sm" id="setLic">Mentions et licences</button></div>
   </div>
-<div class="appver"><span id="appVer">Version 3.40</span><b id="admBadge">Mode admin</b><b id="ledTest" class="admonly">Test LED</b></div>
+<div class="appver"><span id="appVer">Version 3.41</span><b id="admBadge">Mode admin</b><b id="ledTest" class="admonly">Test LED</b></div>
 </div></section>
 
 <nav id="tabbar">
@@ -8217,9 +8217,9 @@ const CLASSIC=(()=>{
       X.textBaseline='alphabetic'}
     function playerStrip(X,W,H,x0,x1,txt){const n=M_.n;if(n<2)return;const gap=12,w=Math.min(340,(x1-x0-gap*(n-1))/n),y=H-122,tot=w*n+gap*(n-1);let x=x0+(x1-x0-tot)/2;
       M_.ps.forEach((q,i)=>{const pl=M_.players[i],cur=i===M_.cur,lift=cur?-8:0;pnl(X,x,y+lift,w,104,16,cur?'rgba(255,255,255,.12)':'rgba(255,255,255,.05)',cur?pl.color:'rgba(255,255,255,.1)',cur?3:1.5);
-        X.fillStyle=pl.color;X.fillRect(x+10,y+lift+14,7,76);X.textAlign='left';X.fillStyle=cur?'#fff':'rgba(255,255,255,.8)';X.font=IF(800,22);X.fillText(uiFit(pl.members?pl.name+' · '+pl.members.map(m=>m.name).join(', '):pl.name,w-140),x+28,y+lift+(is01?50:30));
+        X.fillStyle=pl.color;X.fillRect(x+10,y+lift+14,7,76);X.textAlign='left';X.fillStyle=cur?'#fff':'rgba(255,255,255,.8)';X.font=IF(800,22);X.fillText(uiFit(pl.members?pl.name+' · '+pl.members.map(m=>m.name).join(', '):pl.name,w-140),x+28,y+lift+(is01?52:30));
         if(!is01){fitF(X,txt(q,i,true),w-40,f=>IF(800,f),24);X.fillStyle='#fff';X.fillText(txt(q,i,true),x+28,y+lift+78)}
-        X.textAlign='right';X.fillStyle=i===M_.winner?'#ffd166':'#fff';X.font=NF(64);X.fillText(txt(q,i,false),x+w-16,y+lift+36);x+=w+gap})}
+        X.textAlign='right';X.fillStyle=i===M_.winner?'#ffd166':'#fff';X.font=NF(64);X.fillText(txt(q,i,false),x+w-16,y+lift+(is01?54:36));x+=w+gap})}
     // historique des volées du joueur en cours, en colonne à gauche
     function histPanel(X,x,y,w,h){const hs=(M_.hist||[]).filter(e=>e.i===M_.cur),pl=M_.players[M_.cur],rh=46,n=Math.max(0,Math.min(hs.length,Math.floor((h-56)/rh)));
       pnl(X,x,y,w,56+Math.max(1,n)*rh+8,18,'rgba(255,255,255,.05)','rgba(255,255,255,.12)',1.5);
